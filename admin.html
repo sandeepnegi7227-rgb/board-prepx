@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" data-m="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Board PrepX</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/mark.png" type="image/png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Young+Serif&display=swap">
+<link rel="stylesheet" href="/styles.css">
+<script>try{var m=localStorage.getItem("bp_mode");if(m)document.documentElement.dataset.m=m}catch(e){}</script>
+<style>
+.aw{max-width:1180px;margin:0 auto;padding:26px 24px 60px}
+.ah{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px;flex-wrap:wrap}
+.chart{display:flex;align-items:flex-end;gap:3px;height:160px;padding-top:10px}
+.chart div{flex:1;background:var(--gold);border-radius:4px 4px 0 0;min-height:2px;position:relative}
+.chart div:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:12px;padding:3px 7px;border-radius:6px;white-space:nowrap}
+.ax{display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin-top:6px}
+.srch{border:1px solid var(--ln);background:var(--bg);border-radius:10px;padding:10px 14px;min-width:240px}
+.rg{display:flex;gap:6px}
+.rg button{border:1px solid var(--ln);background:var(--s1);border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:600;color:var(--mu)}
+.rg button.on{background:var(--ink);color:var(--bg)}
+td small{color:var(--mu)}
+</style>
+</head>
+<body>
+<div class="aw">
+  <div class="ah">
+    <a class="logo" href="/"><img src="/mark.png" alt=""><span>Boardprep<span class="gd">X</span> <span class="mu" style="font-family:var(--sans);font-size:16px">admin</span></span></a>
+    <div style="display:flex;gap:8px"><button class="tg" data-mode>🌗</button><button class="btn o sm hide" id="out">Sign out</button></div>
+  </div>
+
+  <form id="lg" class="card pad hide" style="max-width:420px">
+    <h3 style="margin-bottom:14px">Admin sign in</h3>
+    <label class="fld"><span>Email</span><input name="email" type="email" autocomplete="email"></label>
+    <label class="fld"><span>Password</span><input name="pw" type="password" autocomplete="current-password"></label>
+    <div id="lm" class="amsg err hide"></div>
+    <button class="btn" style="width:100%">Sign in</button>
+  </form>
+  <div id="na" class="card pad hide"><b>This account is not an admin.</b><p class="mu">Ask the owner to add you.</p></div>
+
+  <div id="dash" class="hide">
+    <div class="rg" id="rg" style="margin-bottom:16px"><button data-r="all" class="on">All time</button><button data-r="30">Last 30 days</button><button data-r="7">Last 7 days</button><button data-r="1">Today</button></div>
+    <div class="grid g4" id="kp"></div>
+    <div class="grid g2" style="margin-top:18px">
+      <div class="card pad"><h3 style="font-size:20px">Logins per day</h3><div class="chart" id="ch"></div><div class="ax" id="chx"></div></div>
+      <div class="card pad"><h3 style="font-size:20px">New sign-ups per day</h3><div class="chart" id="ch2"></div><div class="ax" id="chx2"></div></div>
+    </div>
+    <div class="card pad" style="margin-top:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+        <h3 style="font-size:20px">Students <span class="mu" id="cnt" style="font-family:var(--sans);font-size:15px"></span></h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="srch" id="q" placeholder="Search name, email, mobile"><button class="btn o sm" id="csv">Download CSV</button></div>
+      </div>
+      <div style="overflow-x:auto"><table class="tbl" id="tb"></table></div>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/config.js"></script>
+<script>
+(function(){
+const C=window.BP_CONFIG, sb=window.supabase.createClient(C.url,C.anonKey), $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.addEventListener("click",e=>{if(e.target.closest("[data-mode]")){const m=document.documentElement.dataset.m==="dark"?"light":"dark";document.documentElement.dataset.m=m;try{localStorage.setItem("bp_mode",m)}catch(_){}}});
+let P=[],L=[],G=[],range="all";
+async function start(){
+  const {data}=await sb.auth.getSession();
+  if(!data.session){$("#lg").classList.remove("hide");return}
+  $("#out").classList.remove("hide");
+  const {data:ok}=await sb.rpc("is_admin");
+  if(!ok){$("#na").classList.remove("hide");return}
+  $("#dash").classList.remove("hide");
+  const [p,l,g]=await Promise.all([
+    sb.from("profiles").select("*").order("created_at",{ascending:false}),
+    fetchAll("logins","user_id,at"),
+    sb.from("progress").select("user_id,state,updated_at")
+  ]);
+  P=p.data||[];L=l;G=g.data||[];draw();
+}
+async function fetchAll(t,cols){let out=[],from=0;for(;;){const {data}=await sb.from(t).select(cols).order("at",{ascending:true}).range(from,from+999);if(!data||!data.length)break;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
+$("#lg").addEventListener("submit",async e=>{e.preventDefault();const f=e.target;const {error}=await sb.auth.signInWithPassword({email:f.email.value.trim(),password:f.pw.value});if(error){$("#lm").textContent=error.message;$("#lm").classList.remove("hide")}else location.reload()});
+$("#out").onclick=async()=>{await sb.auth.signOut();location.reload()};
+$("#rg").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;range=b.dataset.r;document.querySelectorAll("#rg button").forEach(x=>x.classList.toggle("on",x===b));draw()});
+$("#q").addEventListener("input",draw);
+const day=d=>new Date(d).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+function since(){if(range==="all")return 0;const n=+range;const t=new Date(new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})+"T00:00:00+05:30");return t.getTime()-(n-1)*864e5}
+function draw(){
+  const ext=new Set(P.filter(x=>x.is_internal).map(x=>x.id));
+  const pp=P.filter(x=>!x.is_internal), ll=L.filter(x=>!ext.has(x.user_id));
+  const s=since(), lr=ll.filter(x=>new Date(x.at)>=s), pr=pp.filter(x=>new Date(x.created_at)>=s);
+  const act=new Set(lr.map(x=>x.user_id)).size;
+  const c11=pp.filter(x=>x.klass==="11").length,c12=pp.filter(x=>x.klass==="12").length;
+  let mcq=0;G.forEach(g=>{if(ext.has(g.user_id))return;const q=(g.state&&g.state.quiz)||{};Object.values(q).forEach(r=>mcq+=r.total||0)});
+  const lbl=range==="all"?"all time":range==="1"?"today":"last "+range+" days";
+  const first=ll.length?day(ll[0].at):"—";
+  $("#kp").innerHTML=[
+    ["Total logins",lr.length,lbl],["Accounts",range==="all"?pp.length:pr.length,range==="all"?"all time":"new, "+lbl],
+    ["Active students",act,"signed in, "+lbl],["Class 11 / 12",c11+" / "+c12,"all accounts"],
+    ["Avg logins / student",pp.length?(ll.length/pp.length).toFixed(1):"0","all time"],["MCQ chapters done",mcq,"questions answered, all time"],
+    ["With mobile",pp.filter(x=>x.phone).length,"of "+pp.length+" accounts"],["First login",first,"day one"]
+  ].map(([k,v,n])=>`<div class="card pad stat"><span>${k}</span><b>${esc(v)}</b><span style="font-size:13px">${esc(n)}</span></div>`).join("");
+  bars("#ch","#chx",ll.map(x=>x.at));bars("#ch2","#chx2",pp.map(x=>x.created_at));
+  const q=$("#q").value.trim().toLowerCase();
+  const cnt={};ll.forEach(x=>cnt[x.user_id]=(cnt[x.user_id]||0)+1);
+  const rows=P.filter(x=>!q||[x.name,x.email,x.phone].join(" ").toLowerCase().includes(q));
+  $("#cnt").textContent="("+rows.length+")";
+  $("#tb").innerHTML=`<tr><th>Name</th><th>Contact</th><th>Class</th><th>Logins</th><th>Last login</th><th>Joined</th><th>Test acct</th></tr>`+rows.map(x=>`<tr style="${x.is_internal?"opacity:.5":""}"><td>${esc(x.name||"—")}</td><td>${esc(x.email||"")}<br><small>${esc(x.phone||"")}</small></td><td>${esc(x.klass||"—")}</td><td>${x.login_count||cnt[x.id]||0}</td><td>${x.last_login?new Date(x.last_login).toLocaleString("en-IN"):"—"}</td><td>${new Date(x.created_at).toLocaleDateString("en-IN")}</td><td><input type="checkbox" data-int="${x.id}" ${x.is_internal?"checked":""}></td></tr>`).join("");
+}
+function bars(el,ax,dates){
+  const s=since();const n=range==="all"?Math.min(90,Math.max(14,Math.ceil((Date.now()-new Date(dates[0]||Date.now()))/864e5)+1)):+range===1?7:+range;
+  const keys=[];for(let i=n-1;i>=0;i--)keys.push(day(Date.now()-i*864e5));
+  const m={};dates.forEach(d=>{const k=day(d);m[k]=(m[k]||0)+1});
+  const mx=Math.max(1,...keys.map(k=>m[k]||0));
+  $(el).innerHTML=keys.map(k=>`<div style="height:${100*(m[k]||0)/mx}%" data-t="${k}: ${m[k]||0}"></div>`).join("");
+  $(ax).innerHTML=`<span>${keys[0]}</span><span>${keys[keys.length-1]}</span>`;
+}
+document.addEventListener("change",async e=>{const id=e.target.dataset.int;if(!id)return;await sb.rpc("set_internal",{p_user:id,p_on:e.target.checked});const p=P.find(x=>x.id===id);if(p)p.is_internal=e.target.checked;draw()});
+$("#csv").onclick=()=>{const h=["name","email","phone","class","logins","last_login","joined"];const r=P.map(x=>[x.name,x.email,x.phone,x.klass,x.login_count,x.last_login,x.created_at].map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(","));const b=new Blob([h.join(",")+"\n"+r.join("\n")],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="board-prepx-students.csv";a.click()};
+start();
+})();
+</script>
+</body>
+</html>

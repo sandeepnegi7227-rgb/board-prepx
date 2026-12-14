@@ -1,0 +1,397 @@
+/* Board PrepX — app logic */
+(function(){
+"use strict";
+const D = window.BP_DATA, C = window.BP_CONFIG;
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sb = (window.supabase && C) ? window.supabase.createClient(C.url, C.anonKey) : null;
+
+/* ---------- theme ---------- */
+function setMode(m){ document.documentElement.dataset.m = m; try{localStorage.setItem("bp_mode", m)}catch(e){} }
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-mode]")) setMode(document.documentElement.dataset.m === "dark" ? "light" : "dark");
+});
+
+/* ---------- dates ---------- */
+const BOARD = new Date(D.boardStart + "T10:30:00+05:30");
+const daysTo = d => Math.max(0, Math.ceil((d - new Date()) / 864e5));
+const lpDays = $("#lpDays"); if (lpDays) lpDays.textContent = daysTo(BOARD);
+
+/* ---------- state (local + cloud) ---------- */
+let user = null, profile = null;
+let S = { klass: "12", quiz: {}, plan: null, streak: { last: null, n: 0 }, done: {} };
+const LKEY = () => "bp_state_" + (user ? user.id : "anon");
+function loadLocal(){ try{ const v = JSON.parse(localStorage.getItem(LKEY())||"null"); if (v) S = Object.assign(S, v); }catch(e){} }
+let saveT = null;
+function save(){
+  try{ localStorage.setItem(LKEY(), JSON.stringify(S)); }catch(e){}
+  if (!sb || !user) return;
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { sb.from("progress").upsert({ user_id: user.id, state: S, updated_at: new Date().toISOString() }).then(()=>{}); }, 800);
+}
+async function loadCloud(){
+  if (!sb || !user) return;
+  const { data } = await sb.from("progress").select("state").eq("user_id", user.id).maybeSingle();
+  if (data && data.state) S = Object.assign(S, data.state);
+}
+function bumpStreak(){
+  const t = new Date().toISOString().slice(0,10);
+  if (S.streak.last === t) return;
+  const y = new Date(Date.now()-864e5).toISOString().slice(0,10);
+  S.streak.n = S.streak.last === y ? S.streak.n + 1 : 1; S.streak.last = t;
+}
+
+/* ---------- toast ---------- */
+function toast(m){ const t = document.createElement("div"); t.className="toast"; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(), 2600); }
+
+/* ---------- landing ---------- */
+const lpC = $("#lpCareers");
+if (lpC) lpC.innerHTML = D.careers.map(c => `<div class="card cchip"><span class="em">${c.emoji}</span><b>${esc(c.name)}</b><span>${esc(c.time)}</span></div>`).join("");
+const nav = $("#lpnav");
+window.addEventListener("scroll", () => nav && nav.classList.toggle("sc", scrollY > 10), { passive: true });
+
+/* ---------- auth ---------- */
+let aView = "signup";
+function openAuth(v){ aView = v; drawAuth(); $("#auth").classList.remove("hide"); setTimeout(()=>{ const i=$("#aF input:not([type=radio])"); i&&i.focus(); }, 50); }
+function closeAuth(){ $("#auth").classList.add("hide"); }
+function drawAuth(){
+  const su = aView === "signup", rs = aView === "reset";
+  $("#aT").textContent = su ? "Create your account" : rs ? "Reset your password" : "Welcome back";
+  $("#aS").textContent = su ? "Takes a minute. You'll only see what fits your class." : rs ? "We'll email you a link to set a new password." : "Sign in to pick up where you left off.";
+  $$(".atabs button").forEach(b => b.classList.toggle("on", b.dataset.av === aView));
+  $(".atabs").classList.toggle("hide", rs);
+  $$("#aF .su").forEach(el => el.classList.toggle("hide", !su));
+  $("#aF .pw").classList.toggle("hide", rs);
+  $("#aF .si").classList.toggle("hide", aView !== "signin");
+  $("#aF [name=pw]").autocomplete = su ? "new-password" : "current-password";
+  $("#aB").textContent = su ? "Create account" : rs ? "Send reset link" : "Sign in";
+  msg("");
+}
+function msg(t, ok){ const m=$("#aM"); m.textContent=t; m.className="amsg "+(ok?"ok":"err")+(t?"":" hide"); }
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-auth]"); if (a){ e.preventDefault(); openAuth(a.dataset.auth); }
+  const v = e.target.closest("[data-av]"); if (v){ e.preventDefault(); aView = v.dataset.av; drawAuth(); }
+  if (e.target.closest("[data-close]") || e.target.id === "auth") closeAuth();
+  if (e.target.closest("[data-out]")) signOut();
+});
+$("#aF").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!sb) return msg("Sign-in is not connected yet.");
+  const f = e.target, email = f.email.value.trim(), pw = f.pw.value;
+  const name = f.name.value.trim(), phone = f.phone.value.replace(/[^0-9+]/g,""), klass = (f.querySelector("[name=klass]:checked")||{}).value || "12";
+  if (!/^\S+@\S+\.\S+$/.test(email)) return msg("Please enter a valid email.");
+  if (aView === "signup"){
+    if (name.length < 2) return msg("Please enter your name.");
+    if (!/^(\+91)?[6-9][0-9]{9}$/.test(phone) && !/^\+[0-9]{10,15}$/.test(phone)) return msg("Please enter a valid 10-digit mobile number.");
+  }
+  if (aView !== "reset" && pw.length < 6) return msg("Password must be at least 6 characters.");
+  const b = $("#aB"); b.disabled = true; const old = b.textContent; b.textContent = "Please wait…";
+  try{
+    let r;
+    if (aView === "signup"){
+      r = await sb.auth.signUp({ email, password: pw, options: { data: { name, phone, klass }, emailRedirectTo: location.origin } });
+      if (!r.error && !r.data.session){ msg("Almost done! Check your inbox and tap the link to confirm your email, then sign in.", true); aView="signin"; setTimeout(drawAuth, 4000); }
+    } else if (aView === "signin"){
+      r = await sb.auth.signInWithPassword({ email, password: pw });
+    } else {
+      r = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin });
+      if (!r.error) msg("Check your inbox for the reset link.", true);
+    }
+    if (r && r.error){
+      const m = r.error.message || "";
+      msg(/Invalid login/i.test(m) ? "Wrong email or password." : /registered/i.test(m) ? "This email already has an account. Please sign in." : /confirm/i.test(m) ? "Please confirm your email first (check your inbox)." : m);
+    }
+  }catch(err){ msg("Something went wrong. Please try again."); }
+  b.disabled = false; b.textContent = old;
+});
+async function signOut(){ if (sb) await sb.auth.signOut(); user = null; showLanding(); }
+
+/* ---------- boot ---------- */
+function showLanding(){ $("#app").classList.add("hide"); $("#lp").classList.remove("hide"); }
+let booted = false;
+async function enter(session){
+  user = session.user; closeAuth();
+  loadLocal(); await loadCloud();
+  const md = user.user_metadata || {};
+  if (!booted){
+    booted = true;
+    try{ await sb.rpc("record_login", { p_name: md.name || null, p_class: md.klass || null, p_phone: md.phone || null }); }catch(e){}
+  }
+  try{ const { data } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle(); profile = data; }catch(e){}
+  if (!S._init){ S.klass = (profile && profile.klass) || md.klass || "12"; S._init = true; save(); }
+  $("#lp").classList.add("hide"); $("#app").classList.remove("hide");
+  route();
+}
+if (sb){
+  sb.auth.getSession().then(({ data }) => data.session ? enter(data.session) : showLanding());
+  sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_IN" && s && !user) enter(s); if (ev === "PASSWORD_RECOVERY") setTimeout(newPassword, 300); });
+} else showLanding();
+async function newPassword(){
+  const p = prompt("Enter a new password (at least 6 characters):");
+  if (p && p.length >= 6){ const { error } = await sb.auth.updateUser({ password: p }); toast(error ? error.message : "Password updated"); }
+}
+
+/* ---------- navigation ---------- */
+const TABS = [
+  ["home","🏠","Home"],["practice","🎯","Practice"],["papers","📄","Papers"],["plan","🗓️","Plan"],["learn","🎬","Lectures"],["careers","🧭","Careers"]
+];
+function drawNav(cur){
+  $("#sNav").innerHTML = TABS.map(([k,e,l]) => `<button class="nv${k===cur?" on":""}" data-go="${k}"><span class="e">${e}</span>${l}</button>`).join("");
+  $("#bNav").innerHTML = TABS.map(([k,e,l]) => `<button class="${k===cur?"on":""}" data-go="${k}"><span class="e">${e}</span>${l}</button>`).join("");
+  const nm = (profile && profile.name) || (user.user_metadata||{}).name || user.email;
+  $("#sMe").innerHTML = `<b>${esc(nm)}</b>Class ${esc(S.klass)} · Commerce`;
+}
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-go]"); if (g){ e.preventDefault(); location.hash = g.dataset.go; }
+});
+window.addEventListener("hashchange", () => user && route());
+let qz = null;
+function route(){
+  const h = (location.hash || "#home").slice(1).split("/");
+  const tab = TABS.some(t => t[0] === h[0]) ? h[0] : "home";
+  drawNav(tab);
+  const V = { home, practice, papers, plan, learn, careers }[tab];
+  $("#view").innerHTML = ""; V(h.slice(1));
+  window.scrollTo(0, 0);
+}
+const subjects = () => D.subjects[S.klass] || D.subjects["12"];
+function top(title, sub){
+  return `<div class="top"><div><h1>${title}</h1>${sub?`<p class="mu" style="margin-top:6px">${sub}</p>`:""}</div>
+  <div class="r"><button class="chip g" data-klass>Class ${S.klass} ▾</button></div></div>`;
+}
+document.addEventListener("click", async e => {
+  if (!e.target.closest("[data-klass]")) return;
+  const n = S.klass === "12" ? "11" : "12";
+  if (!confirm(`Switch to Class ${n}? You'll see Class ${n} chapters and tools.`)) return;
+  S.klass = n; save(); if (sb) try{ await sb.rpc("set_class", { p_class: n }); }catch(er){}
+  toast("Switched to Class " + n); route();
+});
+
+/* ---------- helpers ---------- */
+function chStats(){
+  let att=0, cor=0, chs=0; const list=[];
+  subjects().forEach(s => s.chapters.forEach(c => {
+    const r = S.quiz[S.klass+"/"+s.id+"/"+c.id];
+    if (r){ att+=r.total; cor+=r.best; chs++; list.push({ s, c, pct: Math.round(100*r.best/r.total) }); }
+  }));
+  return { att, cor, chs, list };
+}
+const ring = (pct, txt) => `<div class="ring" style="--p:${pct}%"><span>${txt}</span></div>`;
+
+/* ---------- HOME ---------- */
+function home(){
+  const nm = ((profile && profile.name) || (user.user_metadata||{}).name || "").split(" ")[0];
+  const st = chStats(), acc = st.att ? Math.round(100*st.cor/st.att) : 0;
+  const total = subjects().reduce((a,s)=>a+s.chapters.length,0);
+  const weak = st.list.filter(x=>x.pct<60).sort((a,b)=>a.pct-b.pct).slice(0,4);
+  const untried = []; subjects().forEach(s=>s.chapters.forEach(c=>{ if(!S.quiz[S.klass+"/"+s.id+"/"+c.id] && untried.length<4) untried.push({s,c}); }));
+  const hr = new Date().getHours(), greet = hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
+  const thisWeek = S.plan && S.plan.weeks ? S.plan.weeks.find(w => new Date(w.end) >= new Date()) : null;
+  const is12 = S.klass === "12";
+  $("#view").innerHTML = top(`${greet}${nm?", "+esc(nm):""} 👋`, is12 ? "Board exams are coming. Let's make today count." : "Class 11 is where your Class 12 marks are really made.") + `
+  <div class="grid g3">
+    <div class="card pad hcd">${is12
+      ? `<span class="mu" style="font-size:14px;text-transform:uppercase;letter-spacing:.08em">Class 12 boards begin in</span><div class="big" style="margin:8px 0">${daysTo(BOARD)} days</div><span class="mu">16 Feb 2027 · check your admit card for your subject dates</span>`
+      : `<span class="mu" style="font-size:14px;text-transform:uppercase;letter-spacing:.08em">Your goal this year</span><div class="big" style="margin:8px 0;font-size:40px">Build the base</div><span class="mu">Journal, ledger, demand-supply: Class 12 stands on these.</span>`}</div>
+    <div class="card pad stat" style="display:flex;gap:18px;align-items:center">${ring(acc, acc+"%")}<div><b>${st.att}</b><span>MCQs answered · accuracy ${acc}%</span></div></div>
+    <div class="card pad stat"><b>${st.chs}<span style="font-size:20px;color:var(--mu)"> / ${total}</span></b><span>chapters practised</span><div style="margin-top:10px;font-size:15px">🔥 <b style="font-family:var(--sans);font-size:15px;display:inline">${S.streak.n||0}-day</b> streak</div></div>
+  </div>
+
+  <div class="sh"><h3>This week's plan</h3><button data-go="plan">${S.plan?"Open plan":"Make a plan"} →</button></div>
+  ${thisWeek ? `<div class="card wk"><h4><span>${esc(thisWeek.label)}</span><span class="mu" style="font-weight:500">${esc(thisWeek.range)}</span></h4><ul>${thisWeek.items.map(i=>`<li><span class="tag">${esc(i.s)}</span>${esc(i.c)}</li>`).join("")}</ul></div>`
+    : `<div class="card pad" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap"><div><b>No plan yet.</b><p class="mu">Tick what you've finished and find out if your hours are enough.</p></div><button class="btn sm" data-go="plan">Make my plan</button></div>`}
+
+  <div class="sh"><h3>${weak.length ? "Your weak chapters" : "Start practising"}</h3><button data-go="practice">All chapters →</button></div>
+  <div class="chl">${(weak.length ? weak.map(x=>chRow(x.s,x.c)) : untried.map(x=>chRow(x.s,x.c))).join("")}</div>
+
+  <div class="sh"><h3>Jump in</h3></div>
+  <div class="grid g4">
+    <div class="card qk" data-go="practice"><span class="e">🎯</span><b>Chapter MCQs</b><span>Instant check with reasons</span></div>
+    <div class="card qk" data-go="papers"><span class="e">📄</span><b>Sample papers</b><span>${is12?"Official CBSE, 3 sessions":"Textbooks and syllabus"}</span></div>
+    <div class="card qk" data-go="learn"><span class="e">🎬</span><b>Lectures</b><span>Chapter-wise on YouTube</span></div>
+    <div class="card qk" data-go="careers"><span class="e">🧭</span><b>After 12th</b><span>CA, CS, BBA, law and more</span></div>
+  </div>`;
+}
+function chRow(s, c, i){
+  const r = S.quiz[S.klass+"/"+s.id+"/"+c.id];
+  const pct = r ? Math.round(100*r.best/r.total) : null;
+  return `<div class="card ch" data-go="practice/${s.id}/${c.id}"><span class="no">${s.emoji}</span><span class="nm">${esc(c.name)}<br><span class="mu" style="font-size:13px">${esc(s.name)} · ${c.q.length} MCQs</span></span><span class="sc ${pct===null?"":pct>=70?"hi":pct<50?"lo":""}">${pct===null?"Not tried":"Best "+pct+"%"}</span></div>`;
+}
+
+/* ---------- PRACTICE ---------- */
+let curSub = null;
+function practice(args){
+  const subs = subjects();
+  if (args[0] && args[1]){
+    const s = subs.find(x=>x.id===args[0]), c = s && s.chapters.find(x=>x.id===args[1]);
+    if (s && c) return startQuiz(s, c, args[2] === "wrong");
+  }
+  curSub = subs.find(x=>x.id===args[0]) || subs.find(x=>x.id===curSub?.id) || subs[0];
+  $("#view").innerHTML = top("Practice", "Pick a chapter. Every answer comes with a one-line reason.") + `
+  <div class="stabs">${subs.map(s=>`<button class="${s.id===curSub.id?"on":""}" data-go="practice/${s.id}">${s.emoji} ${s.name}</button>`).join("")}</div>
+  <div class="chl">${curSub.chapters.map((c,i)=>chRow(curSub,c,i)).join("")}</div>`;
+}
+function startQuiz(s, c, wrongOnly){
+  const key = S.klass+"/"+s.id+"/"+c.id;
+  let idx = c.q.map((_,i)=>i);
+  if (wrongOnly && S.quiz[key] && S.quiz[key].wrong && S.quiz[key].wrong.length) idx = S.quiz[key].wrong.slice();
+  qz = { s, c, key, idx, at: 0, ok: 0, wrong: [], picked: null };
+  drawQ();
+}
+function drawQ(){
+  const { s, c, idx, at } = qz;
+  if (at >= idx.length) return drawResult();
+  const [q, opts, ans, why] = c.q[idx[at]];
+  const p = qz.picked;
+  $("#view").innerHTML = `<div class="quiz">
+    <button class="chip" data-go="practice/${s.id}">← ${esc(s.name)}</button>
+    <h2 style="font-size:28px;margin-top:18px">${esc(c.name)}</h2>
+    <div style="display:flex;justify-content:space-between" class="mu"><span>Question ${at+1} of ${idx.length}</span><span>✓ ${qz.ok}</span></div>
+    <div class="qbar"><i style="width:${100*at/idx.length}%"></i></div>
+    <div class="qq">${esc(q)}</div>
+    ${opts.map((o,i)=>{ let cls=""; if(p!==null){ if(i===ans) cls="ok"; else if(i===p) cls="no"; }
+      return `<button class="qo ${cls}" data-pick="${i}" ${p!==null?"disabled":""}><i>${p!==null&&i===ans?"✓":p!==null&&i===p?"✗":"ABCD"[i]}</i>${esc(o)}</button>`; }).join("")}
+    ${p!==null ? `<div class="why"><b>${p===ans?"Correct! ":"Not quite. "}</b>${esc(why)}</div><button class="btn" id="qNext">${at+1<idx.length?"Next question":"See my score"} →</button>` : ""}
+  </div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-pick]");
+  if (b && qz && qz.picked === null){
+    qz.picked = +b.dataset.pick;
+    const ans = qz.c.q[qz.idx[qz.at]][2];
+    if (qz.picked === ans) qz.ok++; else qz.wrong.push(qz.idx[qz.at]);
+    drawQ(); const n=$("#qNext"); n && n.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  if (e.target.closest("#qNext")){ qz.at++; qz.picked = null; drawQ(); }
+});
+function drawResult(){
+  const { s, c, key, idx, ok, wrong } = qz, tot = idx.length, pct = Math.round(100*ok/tot);
+  const full = tot === c.q.length;
+  if (full){ const prev = S.quiz[key]; S.quiz[key] = { best: Math.max(ok, prev?prev.best:0), total: tot, last: ok, wrong, at: Date.now() }; }
+  else if (S.quiz[key]) S.quiz[key].wrong = wrong;
+  bumpStreak(); save();
+  const line = pct===100?"Perfect score! 🏆":pct>=70?"Solid. Keep this chapter warm with a quick retry later.":pct>=40?"Getting there. Retry the ones you missed.":"This one needs a re-read. Watch the lecture, then try again.";
+  $("#view").innerHTML = `<div class="quiz"><div class="card res">
+    ${ring(pct, ok+"/"+tot)}<h2 style="font-size:30px">${pct}%</h2><p class="mu" style="margin:8px 0 22px">${esc(c.name)} · ${line}</p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      ${wrong.length?`<button class="btn" data-go="practice/${s.id}/${c.id}/wrong">Retry ${wrong.length} wrong</button>`:""}
+      <button class="btn o" data-go="practice/${s.id}">Back to chapters</button>
+      <button class="btn o" data-go="learn/${s.id}">Watch lecture</button>
+    </div></div></div>`;
+}
+
+/* ---------- PAPERS ---------- */
+function papers(){
+  if (S.klass !== "12"){
+    $("#view").innerHTML = top("Papers & books", "CBSE releases sample papers only for Class 12. For Class 11, your school exams follow the NCERT books.") + `
+    <div class="grid g3">${[["📒","Accountancy","Financial Accounting Part I & II"],["💼","Business Studies","NCERT Class 11"],["📈","Economics","Statistics + Indian Economic Development / Microeconomics"]].map(([e,n,b])=>`<div class="card pad"><div style="font-size:30px">${e}</div><h3 style="margin:8px 0 4px">${n}</h3><p class="mu" style="font-size:15px;margin-bottom:12px">${b}</p><a class="lk" href="https://ncert.nic.in/textbook.php" target="_blank" rel="noopener">NCERT textbooks ↗</a></div>`).join("")}</div>
+    <div class="sh"><h3>Syllabus</h3></div>
+    <div class="card pad"><p>Check the current CBSE curriculum for Class 11 on the official CBSE Academic site.</p><a class="lk" style="margin-top:10px" href="https://cbseacademic.nic.in/curriculum_2027.html" target="_blank" rel="noopener">CBSE curriculum ↗</a></div>
+    <div class="note" style="margin-top:18px">💡 Tip: practise the chapter MCQs after every school test. Those chapters come back in Class 12.</div>`;
+    return;
+  }
+  $("#view").innerHTML = top("Sample papers", "Official CBSE sample question papers and marking schemes. Opens on the CBSE website.") + `
+  <div class="note" style="margin-bottom:18px">✍️ Do it like the real thing: 3 hours, no phone, then check with the marking scheme. Note which questions cost you marks.</div>
+  <div class="card" style="overflow-x:auto"><table class="tbl"><tr><th>Subject</th>${D.samplePapers.map(y=>`<th>${y.year}</th>`).join("")}</tr>
+  ${D.sqpSubjects.map(s=>`<tr><td style="white-space:nowrap">${s.emoji} ${s.name}</td>${D.samplePapers.map(y=>`<td style="white-space:nowrap"><a class="lk" href="${y.base}${s.file}-SQP.pdf" target="_blank" rel="noopener">Paper</a><a class="lk" href="${y.base}${s.file}-MS.pdf" target="_blank" rel="noopener">Answers</a></td>`).join("")}</tr>`).join("")}
+  </table></div>
+  <p class="mu" style="margin-top:12px;font-size:14px">Source: cbseacademic.nic.in</p>`;
+}
+
+/* ---------- PLAN ---------- */
+function plan(args){
+  const subs = subjects();
+  const P = S.plan || { done: {}, wd: 3, we: 5, exam: S.klass==="12" ? D.boardStart : "", best: "Evening" };
+  if (args[0] === "edit" || !S.plan || !S.plan.weeks){
+    const minD = new Date().toISOString().slice(0,10);
+    $("#view").innerHTML = top("Your study plan", "Four quick steps. We'll tell you honestly if your time is enough.") + `
+    <form class="pf" id="pF">
+      <div class="card"><h3>1 · When is your exam?</h3>
+        <label class="fld"><span>${S.klass==="12"?"Board exams start (change it if you're planning for pre-boards)":"Your final school exam"}</span><input type="date" name="exam" min="${minD}" value="${esc(P.exam||"")}" required></label></div>
+      <div class="card"><h3>2 · Tick the chapters you've already finished</h3>
+        ${subs.map(s=>`<p style="font-weight:700;margin:14px 0 6px">${s.emoji} ${s.name}</p><div class="cks">${s.chapters.map(c=>`<label class="ck"><input type="checkbox" name="d" value="${s.id}/${c.id}" ${P.done[s.id+"/"+c.id]?"checked":""}>${esc(c.name)}</label>`).join("")}</div>`).join("")}</div>
+      <div class="card"><h3>3 · How many hours can you really study?</h3>
+        <div class="grid g2"><label class="fld"><span>On a school day (after school + tuition)</span><input type="number" name="wd" min="0" max="14" step="0.5" value="${P.wd}"></label>
+        <label class="fld"><span>On a Sunday / holiday</span><input type="number" name="we" min="0" max="16" step="0.5" value="${P.we}"></label></div></div>
+      <div class="card"><h3>4 · When do you focus best?</h3>
+        <div class="seg">${["Morning","Afternoon","Evening","Late night"].map(t=>`<label><input type="radio" name="best" value="${t}" ${P.best===t?"checked":""}><div>${t}</div></label>`).join("")}</div></div>
+      <button class="btn">Show my reality check →</button>
+    </form>`;
+    $("#pF").addEventListener("submit", ev => {
+      ev.preventDefault(); const f = ev.target;
+      const exam = f.exam.value; if (!exam) return toast("Pick your exam date");
+      const done = {}; $$("[name=d]:checked", f).forEach(x=>done[x.value]=1);
+      S.plan = buildPlan({ exam, done, wd: +f.wd.value||0, we: +f.we.value||0, best: (f.querySelector("[name=best]:checked")||{}).value||"Evening" });
+      save(); location.hash = "plan"; route();
+    });
+    return;
+  }
+  const R = S.plan;
+  const cls = R.ratio >= 1.15 ? "good" : R.ratio >= 0.9 ? "warn" : "bad";
+  const head = cls==="good" ? "You're on track 💪" : cls==="warn" ? "Tight, but doable ⚠️" : "Not enough time at this pace 🚨";
+  const advice = cls==="good" ? `You have about ${R.avail} hours and need ${R.need}. Use the extra time for a second revision and full sample papers.`
+    : cls==="warn" ? `You need ${R.need} hours and have about ${R.avail}. Add ${Math.max(1, Math.ceil((R.need*1.1-R.avail)/Math.max(1,R.weeksN)))} hour(s) a week, and keep Sundays for revision.`
+    : `You need ${R.need} hours but have only about ${R.avail}. Add ${Math.ceil((R.need-R.avail)/Math.max(1,R.days))} more hour(s) a day, or focus first on the high-weightage chapters.`;
+  $("#view").innerHTML = top("Your study plan", `${R.days} days to go · best focus time: ${esc(R.best)}`) + `
+  <div class="rc ${cls}"><h3>${head}</h3><p>${advice}</p>
+    <div class="bars">${R.subs.map(s=>`<div class="bar"><span>${esc(s.name)}</span><div class="t"><i style="width:${s.pct}%;background:${s.col}"></i></div><span>${s.pct}% done</span></div>`).join("")}</div></div>
+  <div style="display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap"><button class="btn o sm" data-go="plan/edit">Update my plan</button><button class="btn o sm" onclick="print()">Print</button></div>
+  ${R.weeks.map(w=>`<div class="card wk"><h4><span>${esc(w.label)}</span><span class="mu" style="font-weight:500">${esc(w.range)}</span></h4>${w.items.length?`<ul>${w.items.map(i=>`<li><span class="tag">${esc(i.s)}</span>${esc(i.c)}</li>`).join("")}</ul>`:`<p class="mu">Catch-up week: finish anything pending.</p>`}</div>`).join("")}`;
+}
+function buildPlan(P){
+  const subs = subjects(), exam = new Date(P.exam+"T00:00:00");
+  const days = Math.max(1, daysTo(exam)), weeksN = Math.max(1, Math.ceil(days/7));
+  const avail = Math.round(days*(6/7)*P.wd + days*(1/7)*P.we);
+  const cols = { acc:"#F2B10C", bst:"#0B2148", eco:"#1E8E5A" };
+  let need = 0; const queue = [];
+  const subOut = subs.map(s => {
+    const left = s.chapters.filter(c => !P.done[s.id+"/"+c.id]);
+    left.forEach(c => queue.push({ s: s.name, sid: s.id, c: c.name, h: D.chapterHours[s.id]||6 }));
+    need += left.length * (D.chapterHours[s.id]||6);
+    return { name: s.name, pct: Math.round(100*(s.chapters.length-left.length)/s.chapters.length), col: cols[s.id]||"#888" };
+  });
+  const revHours = subs.reduce((a,s)=>a+s.chapters.length*2,0); need += revHours;
+  // interleave subjects so each week mixes them
+  const bySub = {}; queue.forEach(q => (bySub[q.sid] = bySub[q.sid] || []).push(q));
+  const mixed = []; let more = true;
+  while (more){ more = false; Object.values(bySub).forEach(a => { if (a.length){ mixed.push(a.shift()); more = true; } }); }
+  const revW = weeksN >= 6 ? 2 : weeksN >= 3 ? 1 : 0, learnW = Math.max(1, weeksN - revW);
+  const per = Math.ceil(mixed.length / learnW);
+  const fmt = d => d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  const weeks = [];
+  for (let i = 0; i < weeksN; i++){
+    const st = new Date(Date.now() + i*7*864e5), en = new Date(Math.min(exam - 864e5, st.getTime() + 6*864e5));
+    if (st > exam) break;
+    const isRev = i >= learnW;
+    const items = isRev ? subs.map(s => ({ s: s.name, c: i === weeksN-1 ? "Full sample paper + marking scheme check" : "Revise all chapters + chapter MCQs" })) : mixed.slice(i*per, (i+1)*per).map(q => ({ s: q.s, c: q.c }));
+    weeks.push({ label: isRev ? `Week ${i+1} · Revision` : `Week ${i+1}`, range: `${fmt(st)} – ${fmt(en)}`, end: en.toISOString(), items });
+  }
+  return Object.assign({}, P, { days, weeksN, avail, need, ratio: need ? avail/need : 9, subs: subOut, weeks });
+}
+
+/* ---------- LECTURES ---------- */
+function learn(args){
+  const subs = subjects();
+  const s = subs.find(x=>x.id===args[0]) || subs[0];
+  const yt = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+  $("#view").innerHTML = top("Lectures", "Chapter-wise lectures on YouTube. Pick one-shot for revision, full chapter to learn it properly.") + `
+  <div class="stabs">${subs.map(x=>`<button class="${x.id===s.id?"on":""}" data-go="learn/${x.id}">${x.emoji} ${x.name}</button>`).join("")}</div>
+  <div class="card" style="overflow-x:auto"><table class="tbl"><tr><th>#</th><th>Chapter</th><th>Watch</th></tr>
+  ${s.chapters.map((c,i)=>`<tr><td class="mu">${i+1}</td><td>${esc(c.name)}</td><td style="white-space:nowrap">
+    <a class="lk" target="_blank" rel="noopener" href="${yt(`Class ${S.klass} ${s.name} ${c.name} one shot CBSE`)}">▶ One-shot</a>
+    <a class="lk" target="_blank" rel="noopener" href="${yt(`Class ${S.klass} ${s.name} ${c.name} full chapter CBSE`)}">▶ Full chapter</a>
+    <a class="lk" data-go="practice/${s.id}/${c.id}">🎯 MCQs</a></td></tr>`).join("")}
+  </table></div>`;
+}
+
+/* ---------- CAREERS ---------- */
+function careers(){
+  $("#view").innerHTML = top("After 12th", "Commerce opens more doors than you think. Here's what each path takes.") + `
+  <div class="note" style="margin-bottom:18px">🧭 Not sure yet? That's normal. Shortlist two paths, check their entrance exams now, and pick your Class 12 subjects (especially Maths) to keep both open.</div>
+  <div class="grid g2">${D.careers.map(c=>`<div class="card cr"><div class="hd"><span class="e">${c.emoji}</span><div><h3>${esc(c.name)}</h3><span class="bd">${esc(c.body)}</span></div></div>
+    <dl><dt>Path</dt><dd>${esc(c.path)}</dd><dt>Entry</dt><dd>${esc(c.entry)}</dd><dt>Time</dt><dd>${esc(c.time)}</dd><dt>Good if</dt><dd>${esc(c.for)}</dd></dl>
+    <a class="lk" style="align-self:flex-start;margin-top:6px" href="${c.link}" target="_blank" rel="noopener">Official site ↗</a></div>`).join("")}</div>
+  <div class="card pad" style="margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap"><div><b>Thinking about CA?</b><p class="mu">CA PrepX helps CA Foundation students with analysis, notes and practice.</p></div><a class="btn sm" href="https://www.caprepx.com" target="_blank" rel="noopener">Visit CA PrepX ↗</a></div>`;
+}
+})();
