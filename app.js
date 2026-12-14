@@ -42,6 +42,24 @@ function bumpStreak(){
   S.streak.n = S.streak.last === y ? S.streak.n + 1 : 1; S.streak.last = t;
 }
 
+/* ---------- sounds + focus music (made with ElevenLabs) ---------- */
+const LS = (k, v) => { try{ if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } };
+let sfxOn = LS("bp_sfx") !== "0";
+const SFX = {};
+function sfx(n){ if (!sfxOn) return; try{ const a = SFX[n] || (SFX[n] = new Audio("/audio/" + n + ".mp3")); a.volume = 0.5; a.currentTime = 0; a.play().catch(()=>{}); }catch(e){} }
+let music = null;
+function musicOn(){ return !!(music && !music.paused); }
+function toggleMusic(){
+  if (!music){ music = new Audio("/audio/focus.mp3"); music.loop = true; music.volume = 0.35; }
+  if (music.paused){ music.play().catch(()=>{}); toast("🎧 Focus music on"); } else { music.pause(); toast("Focus music off"); }
+  $$("[data-music]").forEach(b => b.classList.toggle("on", musicOn()));
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-music]")) toggleMusic();
+  const sx = e.target.closest("[data-sfx]");
+  if (sx){ sfxOn = !sfxOn; LS("bp_sfx", sfxOn ? "1" : "0"); sx.textContent = (sfxOn ? "🔔 Quiz sounds: on" : "🔕 Quiz sounds: off"); }
+});
+
 /* ---------- toast ---------- */
 function toast(m){ const t = document.createElement("div"); t.className="toast"; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(), 2600); }
 
@@ -199,9 +217,10 @@ function top(title, sub){
   <div class="r">
     <div class="rel"><button class="chip g" data-km>Class ${S.klass} ▾</button>
       <div class="menu kmenu hide" id="kMenu"><div class="hd">Switch class</div>${["11","12"].map(k=>`<button data-setk="${k}">${k===S.klass?"✓ ":""}Class ${k}</button>`).join("")}</div></div>
+    <button class="tg mode mus ${musicOn()?"on":""}" data-music aria-label="Focus music" title="Focus music">🎧</button>
     <button class="tg mode" data-mode aria-label="Light or dark"><svg class="ic i-m"><use href="#i-moon"/></svg><svg class="ic i-s"><use href="#i-sun"/></svg></button>
     <div class="rel"><button class="avb" data-am aria-label="Account">${esc(ini)}</button>
-      <div class="menu hide" id="aMenu"><div class="hd"><b>${esc(uName())}</b>${esc(user.email)}</div><button data-out>🚪 Sign out</button></div></div>
+      <div class="menu hide" id="aMenu"><div class="hd"><b>${esc(uName())}</b>${esc(user.email)}</div><button data-sfx>${sfxOn?"🔔 Quiz sounds: on":"🔕 Quiz sounds: off"}</button><button data-out>🚪 Sign out</button></div></div>
   </div></div>`;
 }
 document.addEventListener("click", async e => {
@@ -309,7 +328,7 @@ document.addEventListener("click", e => {
   if (b && qz && qz.picked === null){
     qz.picked = +b.dataset.pick;
     const ans = qz.c.q[qz.idx[qz.at]][2];
-    if (qz.picked === ans) qz.ok++; else qz.wrong.push(qz.idx[qz.at]);
+    if (qz.picked === ans){ qz.ok++; sfx("correct"); } else { qz.wrong.push(qz.idx[qz.at]); sfx("wrong"); }
     drawQ(); const n=$("#qNext"); n && n.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
   if (e.target.closest("#qNext")){ qz.at++; qz.picked = null; drawQ(); }
@@ -319,7 +338,7 @@ function drawResult(){
   const full = tot === c.q.length;
   if (full){ const prev = S.quiz[key]; S.quiz[key] = { best: Math.max(ok, prev?prev.best:0), total: tot, last: ok, wrong, at: Date.now() }; }
   else if (S.quiz[key]) S.quiz[key].wrong = wrong;
-  bumpStreak(); save();
+  bumpStreak(); save(); sfx("finish");
   const line = pct===100?"Perfect score! 🏆":pct>=70?"Solid. Keep this chapter warm with a quick retry later.":pct>=40?"Getting there. Retry the ones you missed.":"This one needs a re-read. Watch the lecture, then try again.";
   $("#view").innerHTML = `<div class="quiz"><div class="card res">
     ${ring(pct, ok+"/"+tot)}<h2 style="font-size:30px">${pct}%</h2><p class="mu" style="margin:8px 0 22px">${esc(c.name)} · ${line}</p>
@@ -385,7 +404,7 @@ function plan(args){
   $("#view").innerHTML = top("Your study plan", `${R.days} days to go · best focus time: ${esc(R.best)}`) + `
   <div class="rc ${cls}"><h3>${head}</h3><p>${advice}</p>
     <div class="bars">${R.subs.map(s=>`<div class="bar"><span>${esc(s.name)}</span><div class="t"><i style="width:${s.pct}%;background:${s.col}"></i></div><span>${s.pct}% done</span></div>`).join("")}</div></div>
-  <div style="display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap"><button class="btn o sm" data-go="plan/edit">Update my plan</button><button class="btn o sm" onclick="print()">Print</button></div>
+  <div style="display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap"><button class="btn o sm" data-go="plan/edit">Update my plan</button><button class="btn o sm" onclick="print()">Print</button><button class="btn o sm" data-music>🎧 Study with focus music</button></div>
   ${R.weeks.map(w=>`<div class="card wk"><h4><span>${esc(w.label)}</span><span class="mu" style="font-weight:500">${esc(w.range)}</span></h4>${w.items.length?`<ul>${w.items.map(i=>`<li><span class="tag">${esc(i.s)}</span>${esc(i.c)}</li>`).join("")}</ul>`:`<p class="mu">Catch-up week: finish anything pending.</p>`}</div>`).join("")}`;
 }
 function buildPlan(P){
