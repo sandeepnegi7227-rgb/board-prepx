@@ -326,6 +326,38 @@ window.BP_DATA = {
     ]
   },
 
+
+  // Free YouTube lectures, played inside the site. courses = full-course playlists; videos = chapter one-shots.
+  lectures: {
+    12: {
+      acc: { courses: [
+        { name: "Class 12 Accountancy · all chapters one-shot", by: "Vishwaas Batch", list: "PLAhomlwJUwWbzSS0RgiVarP5rCvdXdm2g" },
+        { name: "Class 12 Accounts · one video per chapter", by: "Chapter-wise one-shots", list: "PLytYcCwHZt2ycWshDMPS7ivbbGH57lfOK" },
+        { name: "Class 12 Accounts 2026-27 live session", by: "2026-27 live", list: "PLR76vHGpX2KYIsDgK_SR1ViH3GJwM98TU" }
+      ], videos: { pf: "QNNI5Gkziy0", ret: "-Q0WD5vQzg0", shc: "-Fs4rpQd64g" } },
+      bst: { courses: [
+        { name: "Class 12 Business Studies one-shots", by: "Vishwaas Batch", list: "PLAhomlwJUwWZQRJOX9WtkXvSLpj8gbMvh" },
+        { name: "Class 12 Business Studies one-shots", by: "CS Payal Popli", list: "PLAxciooZTrO3hzG-jgArVPeMU1CUI8Dt7" }
+      ], videos: { pom: "dMk-I2qwB5c", fmk: "nJUjYp9ASEM", plan: "lypeNxSeEnI" } },
+      eco: { courses: [
+        { name: "Class 12 Economics one-shots", by: "Session 2025-26", list: "PLkopYm71_zRwqmG9-B_73THIVrAZKKs9a" }
+      ], videos: { ni: "6ZyTGIC1KqI", mb: "r4-6vwXqz68" } }
+    },
+    11: {
+      acc: { courses: [
+        { name: "Class 11 Accountancy one-shots", by: "Next Toppers", list: "PL9eUXvGUfo6j_A7wTB9aGpk1YML1vlnkX" },
+        { name: "Class 11 Accountancy full course", by: "Magnet Brains", list: "PLVLoWQFkZbhVnojZEhD6XHce88AV2Rs13" }
+      ], videos: { tb: "WaB-A6_ae78", dep: "A04_88DF5DM" } },
+      bst: { courses: [
+        { name: "Class 11 Business Studies one-shots", by: "Next Toppers", list: "PL9eUXvGUfo6hMwD8z3_66UxFHt8bS4Kpw" }
+      ], videos: { fbo: "iyeXTr79Ia4", ppg: "-bhW7SOvxLM", sbe: "mERmK0ptp6E" } },
+      eco: { courses: [
+        { name: "Class 11 Economics one-shots (2026-27)", by: "Vishwaas Batch", list: "PLAhomlwJUwWY-143WQtLWKfRoPNJnZefB" },
+        { name: "Class 11 Microeconomics one-shots", by: "Magnet Brains", list: "PLVLoWQFkZbhWQafwi3whxE1spoYM8PbyD" }
+      ], videos: { col: "VsggIh743Pg", ps: "-rtzkrCdhkQ" } }
+    }
+  },
+
   // Official CBSE sample question papers (SQP) and marking schemes (MS), Class 12
   samplePapers: [
     { year: "2026-27", base: "https://cbseacademic.nic.in/web_material/SQP/ClassXII_2026_27/" },

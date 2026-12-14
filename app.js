@@ -49,6 +49,38 @@ function toast(m){ const t = document.createElement("div"); t.className="toast";
 const lpC = $("#lpCareers");
 if (lpC) lpC.innerHTML = D.careers.map(c => `<div class="card cchip"><span class="em">${c.emoji}</span><b>${esc(c.name)}</b><span>${esc(c.time)}</span></div>`).join("");
 const nav = $("#lpnav");
+const PV = {
+  practise: {
+    acc: ["Accountancy · Admission of a Partner","Premium for goodwill is shared by old partners in…",["Old ratio","Sacrificing ratio","New ratio"],1,"Old partners are paid in the ratio they give up."],
+    bst: ["BST · Principles of Management","'Scalar chain' is a principle given by…",["Taylor","Fayol","Drucker"],1,"It is one of Fayol's 14 principles."],
+    eco: ["Economics · Income and Employment","If MPC = 0.8, the multiplier is…",["4","5","8"],1,"k = 1 ÷ (1 − 0.8) = 5"]
+  },
+  plan: {
+    acc: ["Accountancy plan","9 hrs per chapter · 12 chapters",[["Week 1","Partnership basics + Goodwill"],["Week 2","Admission + Retirement"],["Week 3","Share capital + Debentures"]]],
+    bst: ["Business Studies plan","5 hrs per chapter · 12 chapters",[["Week 1","Nature of Mgmt + Principles"],["Week 2","Planning + Organising"],["Week 3","Staffing + Directing"]]],
+    eco: ["Economics plan","6 hrs per chapter · 11 chapters",[["Week 1","National Income + Money & Banking"],["Week 2","Income & Employment + Budget"],["Week 3","BoP + Indian Economy 1950–90"]]]
+  },
+  learn: {
+    acc: ["Accountancy lectures","Every chapter, one-shot and full, inside the site"],
+    bst: ["Business Studies lectures","Watch, then take the chapter MCQs"],
+    eco: ["Economics lectures","Macro + Indian Economic Development"]
+  }
+};
+let pvTab = "practise", pvSub = "acc";
+function drawPv(){
+  const el = $("#orbPv"); if (!el) return;
+  $$("[data-pt]").forEach(b => b.classList.toggle("on", b.dataset.pt === pvTab));
+  $$("[data-orb]").forEach(b => b.classList.toggle("on", b.dataset.orb === pvSub));
+  const d = PV[pvTab][pvSub];
+  if (pvTab === "practise") el.innerHTML = `<div class="card"><span class="k">${esc(d[0])}</span><div style="font-weight:600;margin:6px 0 8px">${esc(d[1])}</div>${d[2].map((o,i)=>`<div class="opt ${i===d[3]?"ok":""}"><i>${i===d[3]?"✓":"ABC"[i]}</i>${esc(o)}</div>`).join("")}<div class="why" style="margin:10px 0 0">${esc(d[4])}</div></div>`;
+  else if (pvTab === "plan") el.innerHTML = `<div class="card"><span class="k">${esc(d[0])}</span><div style="font-weight:600;margin:6px 0 10px">${esc(d[1])}</div>${d[2].map(w=>`<div class="pl-r"><span class="dt" style="background:var(--gold)"></span><b style="min-width:64px">${w[0]}</b>${esc(w[1])}</div>`).join("")}<div class="rc warn" style="margin:12px 0 0;padding:10px 14px;font-size:14.5px"><b>Reality check:</b> tells you if your hours are enough.</div></div>`;
+  else el.innerHTML = `<div class="card" style="display:flex;gap:16px;align-items:center"><div class="player" style="width:180px;flex:none;display:grid;place-items:center;color:#fff;font-size:30px;background:linear-gradient(135deg,#0B2148,#2a3f7a)">▶</div><div><span class="k">${esc(d[0])}</span><div style="font-weight:600;margin:6px 0">${esc(d[1])}</div><span class="mu" style="font-size:14px">No ads. No leaving the site.</span></div></div>`;
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-pt]"); if (t){ pvTab = t.dataset.pt; drawPv(); }
+  const o = e.target.closest("[data-orb]"); if (o){ pvSub = o.dataset.orb; drawPv(); }
+});
+drawPv();
 window.addEventListener("scroll", () => nav && nav.classList.toggle("sc", scrollY > 10), { passive: true });
 
 /* ---------- auth ---------- */
@@ -56,16 +88,17 @@ let aView = "signup";
 function openAuth(v){ aView = v; drawAuth(); $("#auth").classList.remove("hide"); setTimeout(()=>{ const i=$("#aF input:not([type=radio])"); i&&i.focus(); }, 50); }
 function closeAuth(){ $("#auth").classList.add("hide"); }
 function drawAuth(){
-  const su = aView === "signup", rs = aView === "reset";
-  $("#aT").textContent = su ? "Create your account" : rs ? "Reset your password" : "Welcome back";
-  $("#aS").textContent = su ? "Takes a minute. You'll only see what fits your class." : rs ? "We'll email you a link to set a new password." : "Sign in to pick up where you left off.";
+  const su = aView === "signup", rs = aView === "reset", np = aView === "newpw";
+  $("#aT").textContent = su ? "Create your account" : rs ? "Reset your password" : np ? "Set a new password" : "Welcome back";
+  $("#aS").textContent = su ? "Takes a minute. You'll only see what fits your class." : rs ? "We'll email you a link to set a new password." : np ? "Choose a new password for your account." : "Sign in to pick up where you left off.";
   $$(".atabs button").forEach(b => b.classList.toggle("on", b.dataset.av === aView));
-  $(".atabs").classList.toggle("hide", rs);
+  $(".atabs").classList.toggle("hide", rs || np);
+  $("#aF [name=email]").closest(".fld").classList.toggle("hide", np);
   $$("#aF .su").forEach(el => el.classList.toggle("hide", !su));
   $("#aF .pw").classList.toggle("hide", rs);
   $("#aF .si").classList.toggle("hide", aView !== "signin");
   $("#aF [name=pw]").autocomplete = su ? "new-password" : "current-password";
-  $("#aB").textContent = su ? "Create account" : rs ? "Send reset link" : "Sign in";
+  $("#aB").textContent = su ? "Create account" : rs ? "Send reset link" : np ? "Save new password" : "Sign in";
   msg("");
 }
 function msg(t, ok){ const m=$("#aM"); m.textContent=t; m.className="amsg "+(ok?"ok":"err")+(t?"":" hide"); }
@@ -79,6 +112,12 @@ $("#aF").addEventListener("submit", async e => {
   e.preventDefault();
   if (!sb) return msg("Sign-in is not connected yet.");
   const f = e.target, email = f.email.value.trim(), pw = f.pw.value;
+  if (aView === "newpw"){
+    if (pw.length < 6) return msg("Password must be at least 6 characters.");
+    const { error } = await sb.auth.updateUser({ password: pw });
+    if (error) return msg(error.message);
+    closeAuth(); toast("Password updated"); aView = "signin"; const { data } = await sb.auth.getSession(); if (data.session && !user) enter(data.session); return;
+  }
   const name = f.name.value.trim(), phone = f.phone.value.replace(/[^0-9+]/g,""), klass = (f.querySelector("[name=klass]:checked")||{}).value || "12";
   if (!/^\S+@\S+\.\S+$/.test(email)) return msg("Please enter a valid email.");
   if (aView === "signup"){
@@ -125,12 +164,9 @@ async function enter(session){
 }
 if (sb){
   sb.auth.getSession().then(({ data }) => data.session ? enter(data.session) : showLanding());
-  sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_IN" && s && !user) enter(s); if (ev === "PASSWORD_RECOVERY") setTimeout(newPassword, 300); });
+  sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_IN" && s && !user && aView !== "newpw") enter(s); if (ev === "PASSWORD_RECOVERY") setTimeout(() => openAuth("newpw"), 300); });
 } else showLanding();
-async function newPassword(){
-  const p = prompt("Enter a new password (at least 6 characters):");
-  if (p && p.length >= 6){ const { error } = await sb.auth.updateUser({ password: p }); toast(error ? error.message : "Password updated"); }
-}
+
 
 /* ---------- navigation ---------- */
 const TABS = [
@@ -139,8 +175,8 @@ const TABS = [
 function drawNav(cur){
   $("#sNav").innerHTML = TABS.map(([k,e,l]) => `<button class="nv${k===cur?" on":""}" data-go="${k}"><span class="e">${e}</span>${l}</button>`).join("");
   $("#bNav").innerHTML = TABS.map(([k,e,l]) => `<button class="${k===cur?"on":""}" data-go="${k}"><span class="e">${e}</span>${l}</button>`).join("");
-  const nm = (profile && profile.name) || (user.user_metadata||{}).name || user.email;
-  $("#sMe").innerHTML = `<b>${esc(nm)}</b>Class ${esc(S.klass)} · Commerce`;
+  const nm = uName();
+  $("#sMe").innerHTML = `<span class="avb" style="display:grid;place-items:center">${esc((nm||"?").charAt(0).toUpperCase())}</span><div><b>${esc(nm)}</b>Class ${esc(S.klass)} · Commerce</div>`;
 }
 document.addEventListener("click", e => {
   const g = e.target.closest("[data-go]"); if (g){ e.preventDefault(); location.hash = g.dataset.go; }
@@ -156,16 +192,29 @@ function route(){
   window.scrollTo(0, 0);
 }
 const subjects = () => D.subjects[S.klass] || D.subjects["12"];
+function uName(){ return (profile && profile.name) || (user.user_metadata||{}).name || user.email; }
 function top(title, sub){
+  const ini = (uName()||"?").trim().charAt(0).toUpperCase();
   return `<div class="top"><div><h1>${title}</h1>${sub?`<p class="mu" style="margin-top:6px">${sub}</p>`:""}</div>
-  <div class="r"><button class="chip g" data-klass>Class ${S.klass} ▾</button></div></div>`;
+  <div class="r">
+    <div class="rel"><button class="chip g" data-km>Class ${S.klass} ▾</button>
+      <div class="menu kmenu hide" id="kMenu"><div class="hd">Switch class</div>${["11","12"].map(k=>`<button data-setk="${k}">${k===S.klass?"✓ ":""}Class ${k}</button>`).join("")}</div></div>
+    <button class="tg mode" data-mode aria-label="Light or dark"><svg class="ic i-m"><use href="#i-moon"/></svg><svg class="ic i-s"><use href="#i-sun"/></svg></button>
+    <div class="rel"><button class="avb" data-am aria-label="Account">${esc(ini)}</button>
+      <div class="menu hide" id="aMenu"><div class="hd"><b>${esc(uName())}</b>${esc(user.email)}</div><button data-out>🚪 Sign out</button></div></div>
+  </div></div>`;
 }
 document.addEventListener("click", async e => {
-  if (!e.target.closest("[data-klass]")) return;
-  const n = S.klass === "12" ? "11" : "12";
-  if (!confirm(`Switch to Class ${n}? You'll see Class ${n} chapters and tools.`)) return;
-  S.klass = n; save(); if (sb) try{ await sb.rpc("set_class", { p_class: n }); }catch(er){}
-  toast("Switched to Class " + n); route();
+  const km = e.target.closest("[data-km]"), am = e.target.closest("[data-am]");
+  const k = $("#kMenu"), a = $("#aMenu");
+  if (k) k.classList.toggle("hide", !km || !k.classList.contains("hide"));
+  if (a) a.classList.toggle("hide", !am || !a.classList.contains("hide"));
+  const sk = e.target.closest("[data-setk]");
+  if (sk && sk.dataset.setk !== S.klass){
+    const n = sk.dataset.setk; S.klass = n; save();
+    if (sb) try{ await sb.rpc("set_class", { p_class: n }); }catch(er){}
+    toast("Switched to Class " + n); route();
+  }
 });
 
 /* ---------- helpers ---------- */
@@ -209,14 +258,14 @@ function home(){
   <div class="grid g4">
     <div class="card qk" data-go="practice"><span class="e">🎯</span><b>Chapter MCQs</b><span>Instant check with reasons</span></div>
     <div class="card qk" data-go="papers"><span class="e">📄</span><b>Sample papers</b><span>${is12?"Official CBSE, 3 sessions":"Textbooks and syllabus"}</span></div>
-    <div class="card qk" data-go="learn"><span class="e">🎬</span><b>Lectures</b><span>Chapter-wise on YouTube</span></div>
+    <div class="card qk" data-go="learn"><span class="e">🎬</span><b>Lectures</b><span>Watch inside the site</span></div>
     <div class="card qk" data-go="careers"><span class="e">🧭</span><b>After 12th</b><span>CA, CS, BBA, law and more</span></div>
   </div>`;
 }
 function chRow(s, c, i){
   const r = S.quiz[S.klass+"/"+s.id+"/"+c.id];
   const pct = r ? Math.round(100*r.best/r.total) : null;
-  return `<div class="card ch" data-go="practice/${s.id}/${c.id}"><span class="no">${s.emoji}</span><span class="nm">${esc(c.name)}<br><span class="mu" style="font-size:13px">${esc(s.name)} · ${c.q.length} MCQs</span></span><span class="sc ${pct===null?"":pct>=70?"hi":pct<50?"lo":""}">${pct===null?"Not tried":"Best "+pct+"%"}</span></div>`;
+  return `<div class="card ch" data-go="practice/${s.id}/${c.id}"><span class="sorb o-${s.id}"></span><span class="nm">${esc(c.name)}<br><span class="mu" style="font-size:13px">${esc(s.name)} · ${c.q.length} MCQs</span></span><span class="sc ${pct===null?"":pct>=70?"hi":pct<50?"lo":""}">${pct===null?"Not tried":"Best "+pct+"%"}</span></div>`;
 }
 
 /* ---------- PRACTICE ---------- */
@@ -229,7 +278,7 @@ function practice(args){
   }
   curSub = subs.find(x=>x.id===args[0]) || subs.find(x=>x.id===curSub?.id) || subs[0];
   $("#view").innerHTML = top("Practice", "Pick a chapter. Every answer comes with a one-line reason.") + `
-  <div class="stabs">${subs.map(s=>`<button class="${s.id===curSub.id?"on":""}" data-go="practice/${s.id}">${s.emoji} ${s.name}</button>`).join("")}</div>
+  <div class="stabs">${subs.map(s=>`<button class="${s.id===curSub.id?"on":""}" data-go="practice/${s.id}"><i class="dot o-${s.id}" style="background:var(--c2)"></i>${s.name}</button>`).join("")}</div>
   <div class="chl">${curSub.chapters.map((c,i)=>chRow(curSub,c,i)).join("")}</div>`;
 }
 function startQuiz(s, c, wrongOnly){
@@ -357,33 +406,57 @@ function buildPlan(P){
   const mixed = []; let more = true;
   while (more){ more = false; Object.values(bySub).forEach(a => { if (a.length){ mixed.push(a.shift()); more = true; } }); }
   const revW = weeksN >= 6 ? 2 : weeksN >= 3 ? 1 : 0, learnW = Math.max(1, weeksN - revW);
-  const per = Math.ceil(mixed.length / learnW);
+  const per = mixed.length / learnW;
   const fmt = d => d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
   const weeks = [];
   for (let i = 0; i < weeksN; i++){
     const st = new Date(Date.now() + i*7*864e5), en = new Date(Math.min(exam - 864e5, st.getTime() + 6*864e5));
     if (st > exam) break;
     const isRev = i >= learnW;
-    const items = isRev ? subs.map(s => ({ s: s.name, c: i === weeksN-1 ? "Full sample paper + marking scheme check" : "Revise all chapters + chapter MCQs" })) : mixed.slice(i*per, (i+1)*per).map(q => ({ s: q.s, c: q.c }));
+    const items = isRev ? subs.map(s => ({ s: s.name, c: i === weeksN-1 ? "Full sample paper + marking scheme check" : "Revise all chapters + chapter MCQs" })) : mixed.slice(Math.round(i*per), Math.round((i+1)*per)).map(q => ({ s: q.s, c: q.c }));
     weeks.push({ label: isRev ? `Week ${i+1} · Revision` : `Week ${i+1}`, range: `${fmt(st)} – ${fmt(en)}`, end: en.toISOString(), items });
   }
   return Object.assign({}, P, { days, weeksN, avail, need, ratio: need ? avail/need : 9, subs: subOut, weeks });
 }
 
 /* ---------- LECTURES ---------- */
+let lecSel = null;
 function learn(args){
-  const subs = subjects();
+  const subs = subjects(), L = (D.lectures[S.klass]||{});
   const s = subs.find(x=>x.id===args[0]) || subs[0];
-  const yt = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
-  $("#view").innerHTML = top("Lectures", "Chapter-wise lectures on YouTube. Pick one-shot for revision, full chapter to learn it properly.") + `
-  <div class="stabs">${subs.map(x=>`<button class="${x.id===s.id?"on":""}" data-go="learn/${x.id}">${x.emoji} ${x.name}</button>`).join("")}</div>
-  <div class="card" style="overflow-x:auto"><table class="tbl"><tr><th>#</th><th>Chapter</th><th>Watch</th></tr>
-  ${s.chapters.map((c,i)=>`<tr><td class="mu">${i+1}</td><td>${esc(c.name)}</td><td style="white-space:nowrap">
-    <a class="lk" target="_blank" rel="noopener" href="${yt(`Class ${S.klass} ${s.name} ${c.name} one shot CBSE`)}">▶ One-shot</a>
-    <a class="lk" target="_blank" rel="noopener" href="${yt(`Class ${S.klass} ${s.name} ${c.name} full chapter CBSE`)}">▶ Full chapter</a>
-    <a class="lk" data-go="practice/${s.id}/${c.id}">🎯 MCQs</a></td></tr>`).join("")}
-  </table></div>`;
+  const lx = L[s.id] || { courses: [], videos: {} };
+  if (!lecSel || lecSel.k !== S.klass+s.id) lecSel = { k: S.klass+s.id, course: 0, ch: null };
+  const course = lx.courses[lecSel.course] || lx.courses[0];
+  const vid = lecSel.ch && lx.videos[lecSel.ch];
+  const src = vid ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(vid)}?rel=0&modestbranding=1`
+    : course ? `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(course.list)}&rel=0&modestbranding=1` : "";
+  const chName = lecSel.ch ? (s.chapters.find(c=>c.id===lecSel.ch)||{}).name : null;
+  $("#view").innerHTML = top("Lectures", "Watch right here. Pick a chapter, or play the full course and choose from its list.") + `
+  <div class="stabs">${subs.map(x=>`<button class="${x.id===s.id?"on":""}" data-go="learn/${x.id}"><i class="dot o-${x.id}" style="background:var(--c2)"></i>${x.name}</button>`).join("")}</div>
+  <div class="lec">
+    <div>
+      <div class="player">${src?`<iframe src="${src}" title="${esc(chName||s.name)}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>`:""}</div>
+      <div class="nowp"><div><span class="mu" style="font-size:13px;text-transform:uppercase;letter-spacing:.08em">Now playing</span><br><b>${esc(chName || (course? course.name : s.name))}</b></div>
+        ${lecSel.ch?`<a class="btn sm" data-go="practice/${s.id}/${lecSel.ch}">🎯 Take chapter MCQs</a>`:""}</div>
+      ${lx.courses.length>1||lecSel.ch?`<div class="tpills"><span class="mu" style="font-size:14px;align-self:center">Full course:</span>${lx.courses.map((c,i)=>`<button class="${!lecSel.ch&&i===lecSel.course?"on":""}" data-course="${i}">${esc(c.by)}</button>`).join("")}</div>`:""}
+      <p class="mu" style="font-size:13px;margin-top:10px">Lectures are free YouTube videos by the teachers named, played inside Board PrepX.</p>
+    </div>
+    <div class="card clist">
+      <button class="cl ${!lecSel.ch?"on":""}" data-course="${lecSel.course}"><span class="pi">▶</span><span>Full course playlist<small>${esc(course?course.by:"")} · all chapters</small></span></button>
+      ${s.chapters.map((c,i)=>`<button class="cl ${lecSel.ch===c.id?"on":""}" data-lch="${c.id}" ${lx.videos[c.id]?"":"data-nov"}><span class="pi">${i+1}</span><span>${esc(c.name)}<small>${lx.videos[c.id]?"One-shot lecture":"Inside the full course playlist"}</small></span></button>`).join("")}
+    </div>
+  </div>`;
+  learn._s = s.id;
 }
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-course]"); if (c && lecSel){ lecSel.course = +c.dataset.course; lecSel.ch = null; learn([learn._s]); }
+  const ch = e.target.closest("[data-lch]");
+  if (ch && lecSel){
+    if (ch.hasAttribute("data-nov")){ lecSel.ch = null; toast("Playing the full course: pick this chapter from the playlist ☰"); }
+    else lecSel.ch = ch.dataset.lch;
+    learn([learn._s]); window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+});
 
 /* ---------- CAREERS ---------- */
 function careers(){
