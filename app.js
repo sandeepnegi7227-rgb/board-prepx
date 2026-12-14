@@ -5,6 +5,12 @@ const D = window.BP_DATA, C = window.BP_CONFIG;
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ic = n => `<svg class="ic"><use href="#i-${n}"/></svg>`;
+const SUBI = { acc: "book", bst: "brief", eco: "trend" };
+const tl = (n, c, sz) => `<span class="tl ${c||""} ${sz||""}">${ic(n)}</span>`;
+const CARI = ["receipt","scale","factory","cap","bars","pen","coins","pie"];
+const CARC = ["acc","nv","eco","bst","acc","nv","eco","bst"];
+const SQPI = { Accountancy:["book","acc"], "Business Studies":["brief","bst"], Economics:["trend","eco"], "Applied Mathematics":["calc","nv"], Mathematics:["calc","nv"], "English Core":["pen","nv"] };
 const sb = (window.supabase && C) ? window.supabase.createClient(C.url, C.anonKey) : null;
 
 /* ---------- theme ---------- */
@@ -51,13 +57,13 @@ let music = null;
 function musicOn(){ return !!(music && !music.paused); }
 function toggleMusic(){
   if (!music){ music = new Audio("/audio/focus.mp3"); music.loop = true; music.volume = 0.35; }
-  if (music.paused){ music.play().catch(()=>{}); toast("🎧 Focus music on"); } else { music.pause(); toast("Focus music off"); }
+  if (music.paused){ music.play().catch(()=>{}); toast("Focus music on"); } else { music.pause(); toast("Focus music off"); }
   $$("[data-music]").forEach(b => b.classList.toggle("on", musicOn()));
 }
 document.addEventListener("click", e => {
   if (e.target.closest("[data-music]")) toggleMusic();
   const sx = e.target.closest("[data-sfx]");
-  if (sx){ sfxOn = !sfxOn; LS("bp_sfx", sfxOn ? "1" : "0"); sx.textContent = (sfxOn ? "🔔 Quiz sounds: on" : "🔕 Quiz sounds: off"); }
+  if (sx){ sfxOn = !sfxOn; LS("bp_sfx", sfxOn ? "1" : "0"); sx.innerHTML = ic(sfxOn?"bell":"belloff") + "<span>Quiz sounds: " + (sfxOn?"on":"off") + "</span>"; }
 });
 
 /* ---------- toast ---------- */
@@ -65,7 +71,7 @@ function toast(m){ const t = document.createElement("div"); t.className="toast";
 
 /* ---------- landing ---------- */
 const lpC = $("#lpCareers");
-if (lpC) lpC.innerHTML = D.careers.map(c => `<div class="card cchip"><span class="em">${c.emoji}</span><b>${esc(c.name)}</b><span>${esc(c.time)}</span></div>`).join("");
+if (lpC) lpC.innerHTML = D.careers.map(c => `<div class="card cchip">${tl(CARI[D.careers.indexOf(c)], CARC[D.careers.indexOf(c)])}<b>${esc(c.name)}</b><span>${esc(c.time)}</span></div>`).join("");
 const nav = $("#lpnav");
 const PV = {
   practise: {
@@ -188,11 +194,11 @@ if (sb){
 
 /* ---------- navigation ---------- */
 const TABS = [
-  ["home","🏠","Home"],["practice","🎯","Practice"],["papers","📄","Papers"],["plan","🗓️","Plan"],["learn","🎬","Lectures"],["careers","🧭","Careers"]
+  ["home","home","Home"],["practice","target","Practice"],["papers","file","Papers"],["plan","cal","Plan"],["learn","play","Lectures"],["careers","compass","Careers"]
 ];
 function drawNav(cur){
-  $("#sNav").innerHTML = TABS.map(([k,e,l]) => `<button class="nv${k===cur?" on":""}" data-go="${k}"><span class="e">${e}</span>${l}</button>`).join("");
-  $("#bNav").innerHTML = TABS.map(([k,e,l]) => `<button class="${k===cur?"on":""}" data-go="${k}"><span class="e">${e}</span>${l}</button>`).join("");
+  $("#sNav").innerHTML = TABS.map(([k,e,l]) => `<button class="nv${k===cur?" on":""}" data-go="${k}"><span class="e">${ic(e)}</span>${l}</button>`).join("");
+  $("#bNav").innerHTML = TABS.map(([k,e,l]) => `<button class="${k===cur?"on":""}" data-go="${k}"><span class="e">${ic(e)}</span>${l}</button>`).join("");
   const nm = uName();
   $("#sMe").innerHTML = `<span class="avb" style="display:grid;place-items:center">${esc((nm||"?").charAt(0).toUpperCase())}</span><div><b>${esc(nm)}</b>Class ${esc(S.klass)} · Commerce</div>`;
 }
@@ -215,12 +221,12 @@ function top(title, sub){
   const ini = (uName()||"?").trim().charAt(0).toUpperCase();
   return `<div class="top"><div><h1>${title}</h1>${sub?`<p class="mu" style="margin-top:6px">${sub}</p>`:""}</div>
   <div class="r">
-    <div class="rel"><button class="chip g" data-km>Class ${S.klass} ▾</button>
+    <div class="rel"><button class="chip g" data-km><span class="kw">Class </span>${S.klass} ▾</button>
       <div class="menu kmenu hide" id="kMenu"><div class="hd">Switch class</div>${["11","12"].map(k=>`<button data-setk="${k}">${k===S.klass?"✓ ":""}Class ${k}</button>`).join("")}</div></div>
-    <button class="tg mode mus ${musicOn()?"on":""}" data-music aria-label="Focus music" title="Focus music">🎧</button>
+    <button class="tg mode mus ${musicOn()?"on":""}" data-music aria-label="Focus music" title="Focus music">${ic("head")}</button>
     <button class="tg mode" data-mode aria-label="Light or dark"><svg class="ic i-m"><use href="#i-moon"/></svg><svg class="ic i-s"><use href="#i-sun"/></svg></button>
     <div class="rel"><button class="avb" data-am aria-label="Account">${esc(ini)}</button>
-      <div class="menu hide" id="aMenu"><div class="hd"><b>${esc(uName())}</b>${esc(user.email)}</div><button data-sfx>${sfxOn?"🔔 Quiz sounds: on":"🔕 Quiz sounds: off"}</button><button data-out>🚪 Sign out</button></div></div>
+      <div class="menu hide" id="aMenu"><div class="hd"><b>${esc(uName())}</b>${esc(user.email)}</div><button data-sfx>${ic(sfxOn?"bell":"belloff")}<span>Quiz sounds: ${sfxOn?"on":"off"}</span></button><button data-out>${ic("out")}Sign out</button></div></div>
   </div></div>`;
 }
 document.addEventListener("click", async e => {
@@ -257,13 +263,13 @@ function home(){
   const hr = new Date().getHours(), greet = hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
   const thisWeek = S.plan && S.plan.weeks ? S.plan.weeks.find(w => new Date(w.end) >= new Date()) : null;
   const is12 = S.klass === "12";
-  $("#view").innerHTML = top(`${greet}${nm?", "+esc(nm):""} 👋`, is12 ? "Board exams are coming. Let's make today count." : "Class 11 is where your Class 12 marks are really made.") + `
+  $("#view").innerHTML = top(`${greet}${nm?", "+esc(nm):""}`, is12 ? "Board exams are coming. Let's make today count." : "Class 11 is where your Class 12 marks are really made.") + `
   <div class="grid g3">
     <div class="card pad hcd">${is12
       ? `<span class="mu" style="font-size:14px;text-transform:uppercase;letter-spacing:.08em">Class 12 boards begin in</span><div class="big" style="margin:8px 0">${daysTo(BOARD)} days</div><span class="mu">16 Feb 2027 · check your admit card for your subject dates</span>`
       : `<span class="mu" style="font-size:14px;text-transform:uppercase;letter-spacing:.08em">Your goal this year</span><div class="big" style="margin:8px 0;font-size:40px">Build the base</div><span class="mu">Journal, ledger, demand-supply: Class 12 stands on these.</span>`}</div>
     <div class="card pad stat" style="display:flex;gap:18px;align-items:center">${ring(acc, acc+"%")}<div><b>${st.att}</b><span>MCQs answered · accuracy ${acc}%</span></div></div>
-    <div class="card pad stat"><b>${st.chs}<span style="font-size:20px;color:var(--mu)"> / ${total}</span></b><span>chapters practised</span><div style="margin-top:10px;font-size:15px">🔥 <b style="font-family:var(--sans);font-size:15px;display:inline">${S.streak.n||0}-day</b> streak</div></div>
+    <div class="card pad stat"><b>${st.chs}<span style="font-size:20px;color:var(--mu)"> / ${total}</span></b><span>chapters practised</span><div style="margin-top:10px;font-size:15px;display:flex;align-items:center;gap:8px">${tl("flame","org","xs")}<b style="font-family:var(--sans);font-size:15px;display:inline">${S.streak.n||0}-day</b> streak</div></div>
   </div>
 
   <div class="sh"><h3>This week's plan</h3><button data-go="plan">${S.plan?"Open plan":"Make a plan"} →</button></div>
@@ -275,16 +281,16 @@ function home(){
 
   <div class="sh"><h3>Jump in</h3></div>
   <div class="grid g4">
-    <div class="card qk" data-go="practice"><span class="e">🎯</span><b>Chapter MCQs</b><span>Instant check with reasons</span></div>
-    <div class="card qk" data-go="papers"><span class="e">📄</span><b>Sample papers</b><span>${is12?"Official CBSE, 3 sessions":"Textbooks and syllabus"}</span></div>
-    <div class="card qk" data-go="learn"><span class="e">🎬</span><b>Lectures</b><span>Watch inside the site</span></div>
-    <div class="card qk" data-go="careers"><span class="e">🧭</span><b>After 12th</b><span>CA, CS, BBA, law and more</span></div>
+    <div class="card qk" data-go="practice">${tl("target","acc")}<b>Chapter MCQs</b><span>Instant check with reasons</span></div>
+    <div class="card qk" data-go="papers">${tl("file","bst")}<b>Sample papers</b><span>${is12?"Official CBSE, 3 sessions":"Textbooks and syllabus"}</span></div>
+    <div class="card qk" data-go="learn">${tl("play","eco")}<b>Lectures</b><span>Watch inside the site</span></div>
+    <div class="card qk" data-go="careers">${tl("compass","nv")}<b>After 12th</b><span>CA, CS, BBA, law and more</span></div>
   </div>`;
 }
 function chRow(s, c, i){
   const r = S.quiz[S.klass+"/"+s.id+"/"+c.id];
   const pct = r ? Math.round(100*r.best/r.total) : null;
-  return `<div class="card ch" data-go="practice/${s.id}/${c.id}"><span class="sorb o-${s.id}"></span><span class="nm">${esc(c.name)}<br><span class="mu" style="font-size:13px">${esc(s.name)} · ${c.q.length} MCQs</span></span><span class="sc ${pct===null?"":pct>=70?"hi":pct<50?"lo":""}">${pct===null?"Not tried":"Best "+pct+"%"}</span></div>`;
+  return `<div class="card ch" data-go="practice/${s.id}/${c.id}">${tl(SUBI[s.id], s.id)}<span class="nm">${esc(c.name)}<br><span class="mu" style="font-size:13px">${esc(s.name)} · ${c.q.length} MCQs</span></span><span class="sc ${pct===null?"":pct>=70?"hi":pct<50?"lo":""}">${pct===null?"Not tried":"Best "+pct+"%"}</span></div>`;
 }
 
 /* ---------- PRACTICE ---------- */
@@ -297,7 +303,7 @@ function practice(args){
   }
   curSub = subs.find(x=>x.id===args[0]) || subs.find(x=>x.id===curSub?.id) || subs[0];
   $("#view").innerHTML = top("Practice", "Pick a chapter. Every answer comes with a one-line reason.") + `
-  <div class="stabs">${subs.map(s=>`<button class="${s.id===curSub.id?"on":""}" data-go="practice/${s.id}"><i class="dot o-${s.id}" style="background:var(--c2)"></i>${s.name}</button>`).join("")}</div>
+  <div class="stabs">${subs.map(s=>`<button class="${s.id===curSub.id?"on":""}" data-go="practice/${s.id}">${ic(SUBI[s.id])}${s.name}</button>`).join("")}</div>
   <div class="chl">${curSub.chapters.map((c,i)=>chRow(curSub,c,i)).join("")}</div>`;
 }
 function startQuiz(s, c, wrongOnly){
@@ -339,7 +345,7 @@ function drawResult(){
   if (full){ const prev = S.quiz[key]; S.quiz[key] = { best: Math.max(ok, prev?prev.best:0), total: tot, last: ok, wrong, at: Date.now() }; }
   else if (S.quiz[key]) S.quiz[key].wrong = wrong;
   bumpStreak(); save(); sfx("finish");
-  const line = pct===100?"Perfect score! 🏆":pct>=70?"Solid. Keep this chapter warm with a quick retry later.":pct>=40?"Getting there. Retry the ones you missed.":"This one needs a re-read. Watch the lecture, then try again.";
+  const line = pct===100?"Perfect score!":pct>=70?"Solid. Keep this chapter warm with a quick retry later.":pct>=40?"Getting there. Retry the ones you missed.":"This one needs a re-read. Watch the lecture, then try again.";
   $("#view").innerHTML = `<div class="quiz"><div class="card res">
     ${ring(pct, ok+"/"+tot)}<h2 style="font-size:30px">${pct}%</h2><p class="mu" style="margin:8px 0 22px">${esc(c.name)} · ${line}</p>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
@@ -353,16 +359,16 @@ function drawResult(){
 function papers(){
   if (S.klass !== "12"){
     $("#view").innerHTML = top("Papers & books", "CBSE releases sample papers only for Class 12. For Class 11, your school exams follow the NCERT books.") + `
-    <div class="grid g3">${[["📒","Accountancy","Financial Accounting Part I & II"],["💼","Business Studies","NCERT Class 11"],["📈","Economics","Statistics + Indian Economic Development / Microeconomics"]].map(([e,n,b])=>`<div class="card pad"><div style="font-size:30px">${e}</div><h3 style="margin:8px 0 4px">${n}</h3><p class="mu" style="font-size:15px;margin-bottom:12px">${b}</p><a class="lk" href="https://ncert.nic.in/textbook.php" target="_blank" rel="noopener">NCERT textbooks ↗</a></div>`).join("")}</div>
+    <div class="grid g3">${[["book","Accountancy","Financial Accounting Part I & II","acc"],["brief","Business Studies","NCERT Class 11","bst"],["trend","Economics","Statistics + Indian Economic Development / Microeconomics","eco"]].map(([e,n,b,c])=>`<div class="card pad">${tl(e,c)}<h3 style="margin:8px 0 4px">${n}</h3><p class="mu" style="font-size:15px;margin-bottom:12px">${b}</p><a class="lk" href="https://ncert.nic.in/textbook.php" target="_blank" rel="noopener">NCERT textbooks ↗</a></div>`).join("")}</div>
     <div class="sh"><h3>Syllabus</h3></div>
     <div class="card pad"><p>Check the current CBSE curriculum for Class 11 on the official CBSE Academic site.</p><a class="lk" style="margin-top:10px" href="https://cbseacademic.nic.in/curriculum_2027.html" target="_blank" rel="noopener">CBSE curriculum ↗</a></div>
-    <div class="note" style="margin-top:18px">💡 Tip: practise the chapter MCQs after every school test. Those chapters come back in Class 12.</div>`;
+    <div class="note" style="margin-top:18px"><b>Tip:</b> practise the chapter MCQs after every school test. Those chapters come back in Class 12.</div>`;
     return;
   }
   $("#view").innerHTML = top("Sample papers", "Official CBSE sample question papers and marking schemes. Opens on the CBSE website.") + `
-  <div class="note" style="margin-bottom:18px">✍️ Do it like the real thing: 3 hours, no phone, then check with the marking scheme. Note which questions cost you marks.</div>
+  <div class="note" style="margin-bottom:18px"><b>Do it like the real thing:</b> 3 hours, no phone, then check with the marking scheme. Note which questions cost you marks.</div>
   <div class="card" style="overflow-x:auto"><table class="tbl"><tr><th>Subject</th>${D.samplePapers.map(y=>`<th>${y.year}</th>`).join("")}</tr>
-  ${D.sqpSubjects.map(s=>`<tr><td style="white-space:nowrap">${s.emoji} ${s.name}</td>${D.samplePapers.map(y=>`<td style="white-space:nowrap"><a class="lk" href="${y.base}${s.file}-SQP.pdf" target="_blank" rel="noopener">Paper</a><a class="lk" href="${y.base}${s.file}-MS.pdf" target="_blank" rel="noopener">Answers</a></td>`).join("")}</tr>`).join("")}
+  ${D.sqpSubjects.map(s=>`<tr><td style="white-space:nowrap"><span class="sub">${tl(SQPI[s.name][0], SQPI[s.name][1], "xs")}${s.name}</span></td>${D.samplePapers.map(y=>`<td style="white-space:nowrap"><a class="lk" href="${y.base}${s.file}-SQP.pdf" target="_blank" rel="noopener">Paper</a><a class="lk" href="${y.base}${s.file}-MS.pdf" target="_blank" rel="noopener">Answers</a></td>`).join("")}</tr>`).join("")}
   </table></div>
   <p class="mu" style="margin-top:12px;font-size:14px">Source: cbseacademic.nic.in</p>`;
 }
@@ -378,7 +384,7 @@ function plan(args){
       <div class="card"><h3>1 · When is your exam?</h3>
         <label class="fld"><span>${S.klass==="12"?"Board exams start (change it if you're planning for pre-boards)":"Your final school exam"}</span><input type="date" name="exam" min="${minD}" value="${esc(P.exam||"")}" required></label></div>
       <div class="card"><h3>2 · Tick the chapters you've already finished</h3>
-        ${subs.map(s=>`<p style="font-weight:700;margin:14px 0 6px">${s.emoji} ${s.name}</p><div class="cks">${s.chapters.map(c=>`<label class="ck"><input type="checkbox" name="d" value="${s.id}/${c.id}" ${P.done[s.id+"/"+c.id]?"checked":""}>${esc(c.name)}</label>`).join("")}</div>`).join("")}</div>
+        ${subs.map(s=>`<p style="font-weight:700;margin:14px 0 6px"><span class="sub">${tl(SUBI[s.id], s.id, "xs")}${s.name}</span></p><div class="cks">${s.chapters.map(c=>`<label class="ck"><input type="checkbox" name="d" value="${s.id}/${c.id}" ${P.done[s.id+"/"+c.id]?"checked":""}>${esc(c.name)}</label>`).join("")}</div>`).join("")}</div>
       <div class="card"><h3>3 · How many hours can you really study?</h3>
         <div class="grid g2"><label class="fld"><span>On a school day (after school + tuition)</span><input type="number" name="wd" min="0" max="14" step="0.5" value="${P.wd}"></label>
         <label class="fld"><span>On a Sunday / holiday</span><input type="number" name="we" min="0" max="16" step="0.5" value="${P.we}"></label></div></div>
@@ -397,14 +403,14 @@ function plan(args){
   }
   const R = S.plan;
   const cls = R.ratio >= 1.15 ? "good" : R.ratio >= 0.9 ? "warn" : "bad";
-  const head = cls==="good" ? "You're on track 💪" : cls==="warn" ? "Tight, but doable ⚠️" : "Not enough time at this pace 🚨";
+  const head = cls==="good" ? "You're on track" : cls==="warn" ? "Tight, but doable" : "Not enough time at this pace";
   const advice = cls==="good" ? `You have about ${R.avail} hours and need ${R.need}. Use the extra time for a second revision and full sample papers.`
     : cls==="warn" ? `You need ${R.need} hours and have about ${R.avail}. Add ${Math.max(1, Math.ceil((R.need*1.1-R.avail)/Math.max(1,R.weeksN)))} hour(s) a week, and keep Sundays for revision.`
     : `You need ${R.need} hours but have only about ${R.avail}. Add ${Math.ceil((R.need-R.avail)/Math.max(1,R.days))} more hour(s) a day, or focus first on the high-weightage chapters.`;
   $("#view").innerHTML = top("Your study plan", `${R.days} days to go · best focus time: ${esc(R.best)}`) + `
   <div class="rc ${cls}"><h3>${head}</h3><p>${advice}</p>
     <div class="bars">${R.subs.map(s=>`<div class="bar"><span>${esc(s.name)}</span><div class="t"><i style="width:${s.pct}%;background:${s.col}"></i></div><span>${s.pct}% done</span></div>`).join("")}</div></div>
-  <div style="display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap"><button class="btn o sm" data-go="plan/edit">Update my plan</button><button class="btn o sm" onclick="print()">Print</button><button class="btn o sm" data-music>🎧 Study with focus music</button></div>
+  <div style="display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap"><button class="btn o sm" data-go="plan/edit">Update my plan</button><button class="btn o sm" onclick="print()">Print</button><button class="btn o sm" data-music>${ic("head")} Study with focus music</button></div>
   ${R.weeks.map(w=>`<div class="card wk"><h4><span>${esc(w.label)}</span><span class="mu" style="font-weight:500">${esc(w.range)}</span></h4>${w.items.length?`<ul>${w.items.map(i=>`<li><span class="tag">${esc(i.s)}</span>${esc(i.c)}</li>`).join("")}</ul>`:`<p class="mu">Catch-up week: finish anything pending.</p>`}</div>`).join("")}`;
 }
 function buildPlan(P){
@@ -451,12 +457,12 @@ function learn(args){
     : course ? `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(course.list)}&rel=0&modestbranding=1` : "";
   const chName = lecSel.ch ? (s.chapters.find(c=>c.id===lecSel.ch)||{}).name : null;
   $("#view").innerHTML = top("Lectures", "Watch right here. Pick a chapter, or play the full course and choose from its list.") + `
-  <div class="stabs">${subs.map(x=>`<button class="${x.id===s.id?"on":""}" data-go="learn/${x.id}"><i class="dot o-${x.id}" style="background:var(--c2)"></i>${x.name}</button>`).join("")}</div>
+  <div class="stabs">${subs.map(x=>`<button class="${x.id===s.id?"on":""}" data-go="learn/${x.id}">${ic(SUBI[x.id])}${x.name}</button>`).join("")}</div>
   <div class="lec">
     <div>
       <div class="player">${src?`<iframe src="${src}" title="${esc(chName||s.name)}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>`:""}</div>
       <div class="nowp"><div><span class="mu" style="font-size:13px;text-transform:uppercase;letter-spacing:.08em">Now playing</span><br><b>${esc(chName || (course? course.name : s.name))}</b></div>
-        ${lecSel.ch?`<a class="btn sm" data-go="practice/${s.id}/${lecSel.ch}">🎯 Take chapter MCQs</a>`:""}</div>
+        ${lecSel.ch?`<a class="btn sm" data-go="practice/${s.id}/${lecSel.ch}">${ic("target")} Take chapter MCQs</a>`:""}</div>
       ${lx.courses.length>1||lecSel.ch?`<div class="tpills"><span class="mu" style="font-size:14px;align-self:center">Full course:</span>${lx.courses.map((c,i)=>`<button class="${!lecSel.ch&&i===lecSel.course?"on":""}" data-course="${i}">${esc(c.by)}</button>`).join("")}</div>`:""}
       <p class="mu" style="font-size:13px;margin-top:10px">Lectures are free YouTube videos by the teachers named, played inside Board PrepX.</p>
     </div>
@@ -471,7 +477,7 @@ document.addEventListener("click", e => {
   const c = e.target.closest("[data-course]"); if (c && lecSel){ lecSel.course = +c.dataset.course; lecSel.ch = null; learn([learn._s]); }
   const ch = e.target.closest("[data-lch]");
   if (ch && lecSel){
-    if (ch.hasAttribute("data-nov")){ lecSel.ch = null; toast("Playing the full course: pick this chapter from the playlist ☰"); }
+    if (ch.hasAttribute("data-nov")){ lecSel.ch = null; toast("Playing the full course: pick this chapter from the playlist"); }
     else lecSel.ch = ch.dataset.lch;
     learn([learn._s]); window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -480,8 +486,8 @@ document.addEventListener("click", e => {
 /* ---------- CAREERS ---------- */
 function careers(){
   $("#view").innerHTML = top("After 12th", "Commerce opens more doors than you think. Here's what each path takes.") + `
-  <div class="note" style="margin-bottom:18px">🧭 Not sure yet? That's normal. Shortlist two paths, check their entrance exams now, and pick your Class 12 subjects (especially Maths) to keep both open.</div>
-  <div class="grid g2">${D.careers.map(c=>`<div class="card cr"><div class="hd"><span class="e">${c.emoji}</span><div><h3>${esc(c.name)}</h3><span class="bd">${esc(c.body)}</span></div></div>
+  <div class="note" style="margin-bottom:18px"><b>Not sure yet?</b> That's normal. Shortlist two paths, check their entrance exams now, and pick your Class 12 subjects (especially Maths) to keep both open.</div>
+  <div class="grid g2">${D.careers.map(c=>`<div class="card cr"><div class="hd">${tl(CARI[D.careers.indexOf(c)], CARC[D.careers.indexOf(c)])}<div><h3>${esc(c.name)}</h3><span class="bd">${esc(c.body)}</span></div></div>
     <dl><dt>Path</dt><dd>${esc(c.path)}</dd><dt>Entry</dt><dd>${esc(c.entry)}</dd><dt>Time</dt><dd>${esc(c.time)}</dd><dt>Good if</dt><dd>${esc(c.for)}</dd></dl>
     <a class="lk" style="align-self:flex-start;margin-top:6px" href="${c.link}" target="_blank" rel="noopener">Official site ↗</a></div>`).join("")}</div>
   <div class="card pad" style="margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap"><div><b>Thinking about CA?</b><p class="mu">CA PrepX helps CA Foundation students with analysis, notes and practice.</p></div><a class="btn sm" href="https://www.caprepx.com" target="_blank" rel="noopener">Visit CA PrepX ↗</a></div>`;
