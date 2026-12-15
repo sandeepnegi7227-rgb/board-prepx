@@ -11,6 +11,20 @@ const I3 = { book:1, brief:1, trend:1, target:1, file:1, cal:1, play:1, cap:1, c
 const I3MAP = { receipt: "calc", bars: "rocket" };
 const i3 = (n, cls) => `<img class="${cls||"i3"}" src="/img/${I3MAP[n]||n}.webp" alt="" loading="lazy" decoding="async">`;
 const tl = (n, c, sz) => (I3[I3MAP[n]||n] ? `<span class="tl3 ${sz||""}">${i3(n)}</span>` : `<span class="tl ${c||""} ${sz||""}">${ic(n)}</span>`);
+const emo = (n, cls) => `<img class="emo ${cls||""}" src="/img/emo/${n}.webp" alt="" decoding="async">`;
+const art = (n, t) => `<div class="pgh"><img class="pgart" src="/img/emo/${n}.webp" alt="" decoding="async">${t}</div>`;
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const FUN = {
+  ok: ["Sahi jawab!", "Arre waah!", "Bilkul sahi!", "Too good!", "Nailed it!", "Ekdum correct!"],
+  run: ["3 in a row. On fire!", "Streak chal rahi hai!", "Koi rok nahi sakta!", "Full form mein ho aaj!"],
+  no: ["Koi na, ab yaad rahega.", "Close one!", "Not quite, but now you know.", "Galti se hi seekhte hain.", "Arre, chhota sa slip."]
+};
+function confetti(n){
+  if (window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  const box = document.createElement("div"); box.className = "cft"; const cols = ["#F2B10C","#1F2A5C","#8B5CF6","#14B8A6","#F2613F"];
+  for (let i = 0; i < (n||36); i++){ const p = document.createElement("i"); p.style.cssText = `left:${50+(Math.random()*60-30)}%;background:${cols[i%cols.length]};--x:${(Math.random()*2-1)*46}vw;--r:${Math.random()*720-360}deg;animation-delay:${Math.random()*.15}s;animation-duration:${1.1+Math.random()*.9}s;${i%3?"":"border-radius:50%"}`; box.appendChild(p); }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 2400);
+}
 const CARI = ["receipt","scale","factory","cap","bars","pen","coins","pie"];
 const CARC = ["acc","nv","eco","bst","acc","nv","eco","bst"];
 const SQPI = { Accountancy:["book","acc"], "Business Studies":["brief","bst"], Economics:["trend","eco"], "Applied Mathematics":["calc","nv"], Mathematics:["calc","nv"], "English Core":["pen","nv"] };
@@ -60,7 +74,7 @@ let music = null;
 function musicOn(){ return !!(music && !music.paused); }
 function toggleMusic(){
   if (!music){ music = new Audio("/audio/focus.mp3"); music.loop = true; music.volume = 0.35; }
-  if (music.paused){ music.play().catch(()=>{}); toast("Focus music on"); } else { music.pause(); toast("Focus music off"); }
+  if (music.paused){ music.play().catch(()=>{}); toast("Focus music on", "study"); } else { music.pause(); toast("Focus music off"); }
   $$("[data-music]").forEach(b => b.classList.toggle("on", musicOn()));
 }
 document.addEventListener("click", e => {
@@ -70,7 +84,7 @@ document.addEventListener("click", e => {
 });
 
 /* ---------- toast ---------- */
-function toast(m){ const t = document.createElement("div"); t.className="toast"; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(), 2600); }
+function toast(m, e){ const t = document.createElement("div"); t.className="toast"; t.textContent=m; if (e) t.insertAdjacentHTML("afterbegin", emo(e, "te")); document.body.appendChild(t); setTimeout(()=>t.remove(), 2600); }
 
 /* ---------- landing ---------- */
 const lpC = $("#lpCareers");
@@ -268,7 +282,16 @@ function home(){
   const hr = new Date().getHours(), greet = hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
   const thisWeek = S.plan && S.plan.weeks ? S.plan.weeks.find(w => new Date(w.end) >= new Date()) : null;
   const is12 = S.klass === "12";
+  const dl = daysTo(BOARD), sn = S.streak.n||0;
+  const bud = !st.att ? ["wave", "Hi, main Sikka hoon, tumhara study buddy.", "Chalo, pehla chapter try karte hain. 5 minute lagenge.", "practice", "Start my first quiz"]
+    : sn>=3 ? ["fire", sn+"-day streak. Aag laga di!", "Aaj ka ek quiz karo aur streak zinda rakho.", "practice", "Keep it going"]
+    : weak.length ? ["think", "Ek chapter thoda weak lag raha hai.", esc(weak[0].c.name)+" abhi "+weak[0].pct+"% par hai. 10 minute do, theek ho jayega.", "practice/"+weak[0].s.id+"/"+weak[0].c.id, "Fix it now"]
+    : !S.plan ? ["sleep", "Plan abhi so raha hai.", "2 minute mein apna study plan banao, phir main roz yaad dilaunga.", "plan", "Make my plan"]
+    : is12 && dl<=60 ? ["nervous", "Sirf "+dl+" din bache hain.", "Tension nahi, bas roz ek chapter. Aaj kaunsa?", "practice", "Pick a chapter"]
+    : acc>=75 ? ["cool", "Accuracy "+acc+"%. Kya baat hai!", "Ab ek sample paper try karo, exam jaisa feel aayega.", "papers", "Open sample papers"]
+    : ["strong", "Roz thoda, result bada.", "Aaj ek naya chapter practise karo.", "practice", "Let's go"];
   $("#view").innerHTML = top(`${greet}${nm?", "+esc(nm):""}`, is12 ? "Board exams are coming. Let's make today count." : "Class 11 is where your Class 12 marks are really made.") + `
+  <div class="card bud">${emo(bud[0],"be")}<div class="bb"><b>${bud[1]}</b><p>${bud[2]}</p></div><button class="btn sm" data-go="${bud[3]}">${bud[4]} →</button></div>
   <div class="grid g3">
     <div class="card pad hcd">${i3(is12?"clock":"rocket","hcd3")}${is12
       ? `<span class="mu" style="font-size:14px;text-transform:uppercase;letter-spacing:.08em">Class 12 boards begin in</span><div class="big" style="margin:8px 0">${daysTo(BOARD)} days</div><span class="mu">16 Feb 2027 · check your admit card for your subject dates</span>`
@@ -279,7 +302,7 @@ function home(){
 
   <div class="sh"><h3>This week's plan</h3><button data-go="plan">${S.plan?"Open plan":"Make a plan"} →</button></div>
   ${thisWeek ? `<div class="card wk"><h4><span>${esc(thisWeek.label)}</span><span class="mu" style="font-weight:500">${esc(thisWeek.range)}</span></h4><ul>${thisWeek.items.map(i=>`<li><span class="tag">${esc(i.s)}</span>${esc(i.c)}</li>`).join("")}</ul></div>`
-    : `<div class="card pad" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">${tl("cal")}<div style="flex:1"><b>No plan yet.</b><p class="mu">Tick what you've finished and find out if your hours are enough.</p></div><button class="btn sm" data-go="plan">Make my plan</button></div>`}
+    : `<div class="card pad" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">${emo("sleep","se")}<div style="flex:1"><b>No plan yet.</b><p class="mu">Tick what you've finished and find out if your hours are enough.</p></div><button class="btn sm" data-go="plan">Make my plan</button></div>`}
 
   <div class="sh"><h3>${weak.length ? "Your weak chapters" : "Start practising"}</h3><button data-go="practice">All chapters →</button></div>
   <div class="chl">${(weak.length ? weak.map(x=>chRow(x.s,x.c)) : untried.map(x=>chRow(x.s,x.c))).join("")}</div>
@@ -307,7 +330,7 @@ function practice(args){
     if (s && c) return startQuiz(s, c, args[2] === "wrong");
   }
   curSub = subs.find(x=>x.id===args[0]) || subs.find(x=>x.id===curSub?.id) || subs[0];
-  $("#view").innerHTML = top("Practice", "Pick a chapter. Every answer comes with a one-line reason.") + `
+  $("#view").innerHTML = art("s_desk", top("Practice", "Pick a chapter. Every answer comes with a one-line reason.")) + `
   <div class="stabs">${subs.map(s=>`<button class="${s.id===curSub.id?"on":""}" data-go="practice/${s.id}">${ic(SUBI[s.id])}${s.name}</button>`).join("")}</div>
   <div class="chl">${curSub.chapters.map((c,i)=>chRow(curSub,c,i)).join("")}</div>`;
 }
@@ -331,7 +354,7 @@ function drawQ(){
     <div class="qq">${esc(q)}</div>
     ${opts.map((o,i)=>{ let cls=""; if(p!==null){ if(i===ans) cls="ok"; else if(i===p) cls="no"; }
       return `<button class="qo ${cls}" data-pick="${i}" ${p!==null?"disabled":""}><i>${p!==null&&i===ans?"✓":p!==null&&i===p?"✗":"ABCD"[i]}</i>${esc(o)}</button>`; }).join("")}
-    ${p!==null ? `<div class="why"><b>${p===ans?"Correct! ":"Not quite. "}</b>${esc(why)}</div><button class="btn" id="qNext">${at+1<idx.length?"Next question":"See my score"} →</button>` : ""}
+    ${p!==null ? `<div class="why ${p===ans?"ok":"no"}">${emo(p===ans?(qz.run>=3?"fire":qz.emo):"oops","qe")}<div><b>${esc(qz.say)} </b>${esc(why)}</div></div><button class="btn" id="qNext">${at+1<idx.length?"Next question":"See my score"} →</button>` : ""}
   </div>`;
 }
 document.addEventListener("click", e => {
@@ -339,7 +362,8 @@ document.addEventListener("click", e => {
   if (b && qz && qz.picked === null){
     qz.picked = +b.dataset.pick;
     const ans = qz.c.q[qz.idx[qz.at]][2];
-    if (qz.picked === ans){ qz.ok++; sfx("correct"); } else { qz.wrong.push(qz.idx[qz.at]); sfx("wrong"); }
+    if (qz.picked === ans){ qz.ok++; qz.run = (qz.run||0) + 1; qz.emo = pick(["party","cool","strong","wow"]); qz.say = qz.run>=3 ? (qz.run===3?FUN.run[0]:qz.run+" in a row. "+pick(FUN.run.slice(1))) : pick(FUN.ok); sfx("correct"); if (qz.run>=3) confetti(22); }
+    else { qz.run = 0; qz.say = pick(FUN.no); qz.wrong.push(qz.idx[qz.at]); sfx("wrong"); }
     drawQ(); const n=$("#qNext"); n && n.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
   if (e.target.closest("#qNext")){ qz.at++; qz.picked = null; drawQ(); }
@@ -350,9 +374,9 @@ function drawResult(){
   if (full){ const prev = S.quiz[key]; S.quiz[key] = { best: Math.max(ok, prev?prev.best:0), total: tot, last: ok, wrong, at: Date.now() }; }
   else if (S.quiz[key]) S.quiz[key].wrong = wrong;
   bumpStreak(); save(); sfx("finish");
-  const line = pct===100?"Perfect score!":pct>=70?"Solid. Keep this chapter warm with a quick retry later.":pct>=40?"Getting there. Retry the ones you missed.":"This one needs a re-read. Watch the lecture, then try again.";
+  const line = pct===100?"Perfect score! Full marks, full swag.":pct>=70?"Solid. Keep this chapter warm with a quick retry later.":pct>=40?"Getting there. Retry the ones you missed.":"This one needs a re-read. Watch the lecture, then try again.";
   $("#view").innerHTML = `<div class="quiz"><div class="card res">
-    ${pct>=70?i3("trophy","res3"):pct<40?i3("bulb","res3"):""}${ring(pct, ok+"/"+tot)}<h2 style="font-size:30px">${pct}%</h2><p class="mu" style="margin:8px 0 22px">${esc(c.name)} · ${line}</p>
+    ${emo(pct===100?"wow":pct>=70?"trophy":pct>=40?"strong":"study","rese")}${ring(pct, ok+"/"+tot)}<h2 style="font-size:30px">${pct}%</h2><p class="mu" style="margin:8px 0 22px">${esc(c.name)} · ${line}</p>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
       ${wrong.length?`<button class="btn" data-go="practice/${s.id}/${c.id}/wrong">Retry ${wrong.length} wrong</button>`:""}
       <button class="btn o" data-go="practice/${s.id}">Back to chapters</button>
@@ -384,7 +408,7 @@ function plan(args){
   const P = S.plan || { done: {}, wd: 3, we: 5, exam: S.klass==="12" ? D.boardStart : "", best: "Evening" };
   if (args[0] === "edit" || !S.plan || !S.plan.weeks){
     const minD = new Date().toISOString().slice(0,10);
-    $("#view").innerHTML = top("Your study plan", "Four quick steps. We'll tell you honestly if your time is enough.") + `
+    $("#view").innerHTML = art("s_plan", top("Your study plan", "Four quick steps. We'll tell you honestly if your time is enough.")) + `
     <form class="pf" id="pF">
       <div class="card"><h3>1 · When is your exam?</h3>
         <label class="fld"><span>${S.klass==="12"?"Board exams start (change it if you're planning for pre-boards)":"Your final school exam"}</span><input type="date" name="exam" min="${minD}" value="${esc(P.exam||"")}" required></label></div>
@@ -507,7 +531,7 @@ function cuet(args){
   clearInterval(ctTimer);
   if (args[0] && CUET_SETS.some(x=>x.id===args[0])) return startCuet(args[0]);
   const best = S.cuet || {};
-  $("#view").innerHTML = top("CUET-UG", "Practise like the real exam: timed sets with CUET marking (+5 right, −1 wrong).") + `
+  $("#view").innerHTML = art("s_rocket", top("CUET-UG", "Practise like the real exam: timed sets with CUET marking (+5 right, −1 wrong).")) + `
   <div class="grid g3 cst">
     <div class="card pad stat"><span>Questions per paper</span><b>50</b><span>all compulsory · 60 min</span></div>
     <div class="card pad stat"><span>Marking</span><b>+5 / −1</b><span>0 for unanswered</span></div>
@@ -564,7 +588,7 @@ function submitCt(){
   bumpStreak(); save(); sfx("finish");
   const pct = Math.max(0, Math.round(100*score/max));
   $("#view").innerHTML = `<div class="quiz"><div class="card res">
-    ${ring(pct, score+"/"+max)}<h2 style="font-size:28px">CUET · ${set.name}</h2>
+    ${emo(pct>=80?"wow":pct>=60?"trophy":pct>=35?"strong":"study","rese")}${ring(pct, score+"/"+max)}<h2 style="font-size:28px">CUET · ${set.name}</h2>
     <p class="mu" style="margin:8px 0 6px">${r} right (+${r*5}) · ${w} wrong (−${w}) · ${qs.length-r-w} left blank</p>
     <p class="mu" style="margin-bottom:20px">On a full 50-question paper, this pace is about <b style="color:var(--ink)">${Math.round(score/max*250)}/250</b>.</p>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn" data-go="cuet/${set.id}" data-ctnew>New set</button><button class="btn o" data-go="cuet">All CUET sets</button></div></div>
@@ -589,7 +613,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ctnew]") &
 
 /* ---------- CAREERS ---------- */
 function careers(){
-  $("#view").innerHTML = top("After 12th", "Commerce opens more doors than you think. Here's what each path takes.") + `
+  $("#view").innerHTML = art("s_grad", top("After 12th", "Commerce opens more doors than you think. Here's what each path takes.")) + `
   <div class="note" style="margin-bottom:18px"><b>Not sure yet?</b> That's normal. Shortlist two paths, check their entrance exams now, and pick your Class 12 subjects (especially Maths) to keep both open.</div>
   <div class="grid g2">${D.careers.map(c=>`<div class="card cr"><div class="hd">${tl(CARI[D.careers.indexOf(c)], CARC[D.careers.indexOf(c)])}<div><h3>${esc(c.name)}</h3><span class="bd">${esc(c.body)}</span></div></div>
     <dl><dt>Path</dt><dd>${esc(c.path)}</dd><dt>Entry</dt><dd>${esc(c.entry)}</dd><dt>Time</dt><dd>${esc(c.time)}</dd><dt>Good if</dt><dd>${esc(c.for)}</dd></dl>
