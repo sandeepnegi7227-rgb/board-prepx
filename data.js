@@ -1,4 +1,4 @@
-// Board PrepX — study content for CBSE Commerce, Class 11 and 12.
+// BoardprepX — study content for CBSE Commerce, Class 11 and 12.
 // Each MCQ: [question, [options], index of correct option, one-line reason]
 window.BP_DATA = {
   boardStart: "2027-02-16",

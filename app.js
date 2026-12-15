@@ -1,4 +1,4 @@
-/* Board PrepX — app logic */
+/* BoardprepX — app logic */
 (function(){
 "use strict";
 const D = window.BP_DATA, C = window.BP_CONFIG;
@@ -464,7 +464,7 @@ function learn(args){
       <div class="nowp"><div><span class="mu" style="font-size:13px;text-transform:uppercase;letter-spacing:.08em">Now playing</span><br><b>${esc(chName || (course? course.name : s.name))}</b></div>
         ${lecSel.ch?`<a class="btn sm" data-go="practice/${s.id}/${lecSel.ch}">${ic("target")} Take chapter MCQs</a>`:""}</div>
       ${lx.courses.length>1||lecSel.ch?`<div class="tpills"><span class="mu" style="font-size:14px;align-self:center">Full course:</span>${lx.courses.map((c,i)=>`<button class="${!lecSel.ch&&i===lecSel.course?"on":""}" data-course="${i}">${esc(c.by)}</button>`).join("")}</div>`:""}
-      <p class="mu" style="font-size:13px;margin-top:10px">Lectures are free YouTube videos by the teachers named, played inside Board PrepX.</p>
+      <p class="mu" style="font-size:13px;margin-top:10px">Lectures are free YouTube videos by the teachers named, played inside BoardprepX.</p>
     </div>
     <div class="card clist">
       <button class="cl ${!lecSel.ch?"on":""}" data-course="${lecSel.course}"><span class="pi">▶</span><span>Full course playlist<small>${esc(course?course.by:"")} · all chapters</small></span></button>
