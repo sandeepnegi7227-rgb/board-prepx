@@ -327,6 +327,37 @@ window.BP_DATA = {
   },
 
 
+
+  // CUET-UG practice (General Test + English); domain sets are drawn from the Class 12 bank
+  cuet: {
+    gt: [
+      ["If 20% of x is 50, then x is:", ["200", "250", "300", "150"], 1, "x = 50 × 100 ÷ 20 = 250."],
+      ["A shopkeeper marks goods 25% above cost and gives a 10% discount. Profit is:", ["10%", "12.5%", "15%", "11.25%"], 1, "1.25 × 0.90 = 1.125, so 12.5% profit."],
+      ["Ages of A and B are in the ratio 3:4 and add up to 56. B's age is:", ["24", "28", "32", "36"], 2, "56 × 4 ÷ 7 = 32."],
+      ["Next number: 2, 6, 12, 20, 30, ?", ["40", "42", "44", "56"], 1, "Differences 4, 6, 8, 10, 12, so 30 + 12 = 42."],
+      ["Simple interest on ₹5,000 at 8% a year for 3 years is:", ["₹1,000", "₹1,200", "₹1,260", "₹1,500"], 1, "5,000 × 8 × 3 ÷ 100 = ₹1,200."],
+      ["A 150 m train at 54 km/h passes a pole in:", ["8 s", "10 s", "12 s", "15 s"], 1, "54 km/h = 15 m/s; 150 ÷ 15 = 10 s."],
+      ["If CAT is written as DBU, DOG is written as:", ["EPH", "CNF", "EOH", "DPH"], 0, "Each letter moves one step forward."],
+      ["Pointing to a man, Riya says: \"He is the son of my grandfather's only son.\" The man is Riya's:", ["Cousin", "Brother", "Uncle", "Father"], 1, "Grandfather's only son is Riya's father; his son is her brother."],
+      ["The average of the first 10 natural numbers is:", ["5", "5.5", "6", "10"], 1, "Sum 55 ÷ 10 = 5.5."],
+      ["A finishes a job in 10 days, B in 15 days. Together they take:", ["5 days", "6 days", "8 days", "12.5 days"], 1, "1/10 + 1/15 = 1/6, so 6 days."],
+      ["Odd one out:", ["144", "169", "196", "200"], 3, "The others are perfect squares."],
+      ["If today is Monday, what day is it after 61 days?", ["Friday", "Saturday", "Sunday", "Thursday"], 1, "61 = 8 weeks + 5 days; Monday + 5 = Saturday."]
+    ],
+    eng: [
+      ["Synonym of 'Meticulous':", ["Careless", "Careful", "Quick", "Loud"], 1, "Meticulous means very careful about detail."],
+      ["Antonym of 'Scarce':", ["Rare", "Abundant", "Limited", "Thin"], 1, "Scarce means in short supply; abundant is the opposite."],
+      ["Choose the correct verb: 'Neither of the boys ___ present.'", ["were", "are", "was", "have been"], 2, "'Neither of' takes a singular verb."],
+      ["One word for 'a person who speaks many languages':", ["Linguist", "Polyglot", "Bilingual", "Orator"], 1, "A polyglot knows and uses several languages."],
+      ["'To burn the midnight oil' means to:", ["Waste money", "Work or study late at night", "Start a fire", "Get angry"], 1, "It means staying up late to work."],
+      ["Correct spelling:", ["Accomodation", "Acommodation", "Accommodation", "Accommadation"], 2, "Double c and double m."],
+      ["Fill in: 'She is good ___ mathematics.'", ["in", "at", "on", "with"], 1, "We say 'good at' a subject."],
+      ["Passive voice of 'They are building a bridge':", ["A bridge was built by them.", "A bridge is being built by them.", "A bridge has been built by them.", "A bridge is built by them."], 1, "Present continuous passive: is being + past participle."],
+      ["Synonym of 'Candid':", ["Frank", "Secretive", "Sweet", "Shy"], 0, "Candid means open and honest."],
+      ["Antonym of 'Transparent':", ["Clear", "Opaque", "Bright", "Visible"], 1, "Opaque means you cannot see through it."]
+    ]
+  },
+
   // Free YouTube lectures, played inside the site. courses = full-course playlists; videos = chapter one-shots.
   lectures: {
     12: {

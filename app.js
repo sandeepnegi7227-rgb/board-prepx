@@ -194,7 +194,7 @@ if (sb){
 
 /* ---------- navigation ---------- */
 const TABS = [
-  ["home","home","Home"],["practice","target","Practice"],["papers","file","Papers"],["plan","cal","Plan"],["learn","play","Lectures"],["careers","compass","Careers"]
+  ["home","home","Home"],["practice","target","Practice"],["papers","file","Papers"],["plan","cal","Plan"],["learn","play","Lectures"],["cuet","cap","CUET"],["careers","compass","Careers"]
 ];
 function drawNav(cur){
   $("#sNav").innerHTML = TABS.map(([k,e,l]) => `<button class="nv${k===cur?" on":""}" data-go="${k}"><span class="e">${ic(e)}</span>${l}</button>`).join("");
@@ -208,10 +208,11 @@ document.addEventListener("click", e => {
 window.addEventListener("hashchange", () => user && route());
 let qz = null;
 function route(){
+  if (typeof ctTimer !== "undefined"){ clearInterval(ctTimer); if (ct && !ct.done && !(location.hash||"").startsWith("#cuet/")) ct = null; }
   const h = (location.hash || "#home").slice(1).split("/");
   const tab = TABS.some(t => t[0] === h[0]) ? h[0] : "home";
   drawNav(tab);
-  const V = { home, practice, papers, plan, learn, careers }[tab];
+  const V = { home, practice, papers, plan, learn, careers, cuet }[tab];
   $("#view").innerHTML = ""; V(h.slice(1));
   window.scrollTo(0, 0);
 }
@@ -482,6 +483,105 @@ document.addEventListener("click", e => {
     learn([learn._s]); window.scrollTo({ top: 0, behavior: "smooth" });
   }
 });
+
+/* ---------- CUET ---------- */
+const CUET_SETS = [
+  { id: "acc", name: "Accountancy", icon: "book", c: "acc", note: "Domain test · Class 12 NCERT" },
+  { id: "bst", name: "Business Studies", icon: "brief", c: "bst", note: "Domain test · Class 12 NCERT" },
+  { id: "eco", name: "Economics", icon: "trend", c: "eco", note: "Domain test · Class 12 NCERT" },
+  { id: "gt", name: "General Test", icon: "calc", c: "nv", note: "Quant, reasoning, mental ability" },
+  { id: "eng", name: "English", icon: "pen", c: "nv", note: "Language test · vocab and grammar" }
+];
+let ct = null, ctTimer = null;
+function cuetPool(id){
+  if (id === "gt" || id === "eng") return D.cuet[id].slice();
+  const s = D.subjects["12"].find(x => x.id === id); const all = [];
+  s.chapters.forEach(c => c.q.forEach(q => all.push(q.concat([c.name])))); return all;
+}
+function shuffle(a){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function cuet(args){
+  clearInterval(ctTimer);
+  if (args[0] && CUET_SETS.some(x=>x.id===args[0])) return startCuet(args[0]);
+  const best = S.cuet || {};
+  $("#view").innerHTML = top("CUET-UG", "Practise like the real exam: timed sets with CUET marking (+5 right, −1 wrong).") + `
+  <div class="grid g3 cst">
+    <div class="card pad stat"><span>Questions per paper</span><b>50</b><span>all compulsory · 60 min</span></div>
+    <div class="card pad stat"><span>Marking</span><b>+5 / −1</b><span>0 for unanswered</span></div>
+    <div class="card pad stat"><span>Subjects</span><b>Up to 5</b><span>languages + domain + General Test</span></div>
+  </div>
+  <p class="mu" style="font-size:13.5px;margin-top:10px">This is the CUET-UG 2026 pattern. NTA hasn't confirmed the 2027 pattern yet (changes like fewer questions and shorter papers have been discussed), so check <a href="https://cuet.nta.nic.in" target="_blank" rel="noopener" style="color:var(--goldt);font-weight:600">cuet.nta.nic.in</a> when the notice comes out.</p>
+
+  <div class="sh"><h3>Timed practice sets</h3><span class="mu" style="font-size:14px">10 questions · 12 minutes</span></div>
+  <div class="chl">${CUET_SETS.map(x=>{ const b = best[x.id]; return `<div class="card ch" data-go="cuet/${x.id}">${tl(x.icon, x.c)}<span class="nm">${x.name}<br><span class="mu" style="font-size:13px">${x.note}</span></span><span class="sc ${b?(b.best>=35?"hi":b.best<20?"lo":""):""}">${b?"Best "+b.best+"/50":"Start"}</span></div>`; }).join("")}</div>
+
+  <div class="sh"><h3>Picking subjects for Commerce</h3></div>
+  <div class="grid g2">
+    <div class="card pad"><b>Usual Commerce combination</b><p class="mu" style="margin-top:6px">English + Accountancy + Business Studies + Economics, plus Maths/Applied Maths or the General Test. Many B.Com (Hons) and Economics (Hons) seats ask for Maths, so keep it if you can.</p></div>
+    <div class="card pad"><b>Check before you fill the form</b><p class="mu" style="margin-top:6px">Each university and course sets its own required subjects. Open the eligibility page of the colleges you want, and match your CUET subjects to it.</p></div>
+  </div>
+  <div class="note" style="margin-top:18px"><b>How to use this:</b> finish your board chapters first. Domain questions come straight from the Class 12 NCERT books, so your board prep is your CUET prep. Use these sets for speed and accuracy under negative marking.</div>`;
+}
+function startCuet(id){
+  const set = CUET_SETS.find(x=>x.id===id);
+  ct = { set, qs: shuffle(cuetPool(id)).slice(0, 10), ans: {}, at: 0, end: Date.now() + 12*60*1000, done: false };
+  drawCt(); ctTimer = setInterval(tickCt, 1000);
+}
+function tickCt(){
+  if (!ct || ct.done){ clearInterval(ctTimer); return; }
+  const left = Math.max(0, ct.end - Date.now()), el = $("#ctT");
+  if (el){ const m = Math.floor(left/60000), sec = Math.floor(left/1000)%60; el.textContent = `${m}:${String(sec).padStart(2,"0")}`; el.classList.toggle("lo", left < 60000); }
+  if (!left) submitCt();
+}
+function drawCt(){
+  const { set, qs, at, ans } = ct, q = qs[at];
+  $("#view").innerHTML = `<div class="quiz">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><button class="chip" data-go="cuet">← CUET</button><span class="ctt">${ic("clock")}<b id="ctT">12:00</b></span></div>
+    <h2 style="font-size:28px;margin-top:18px">CUET · ${set.name}</h2>
+    <div class="qnav">${qs.map((_,i)=>`<button class="${i===at?"on":""} ${ans[i]!==undefined?"done":""}" data-ctq="${i}">${i+1}</button>`).join("")}</div>
+    <div class="qq" style="margin-top:18px">${esc(q[0])}</div>
+    ${q[1].map((o,i)=>`<button class="qo ${ans[at]===i?"sel":""}" data-cta="${i}"><i>${"ABCD"[i]}</i>${esc(o)}</button>`).join("")}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+      ${at>0?`<button class="btn o sm" data-ctq="${at-1}">← Previous</button>`:""}
+      ${ans[at]!==undefined?`<button class="btn o sm" data-ctclr>Clear answer</button>`:""}
+      ${at<qs.length-1?`<button class="btn sm" data-ctq="${at+1}">Next →</button>`:""}
+      <button class="btn nv sm" data-ctsub style="margin-left:auto">Submit test</button>
+    </div>
+    <p class="mu" style="font-size:13.5px;margin-top:14px">Not sure? Leave it blank. A wrong answer costs 1 mark; a blank costs nothing.</p>
+  </div>`;
+  tickCt();
+}
+function submitCt(){
+  if (!ct || ct.done) return; ct.done = true; clearInterval(ctTimer);
+  const { set, qs, ans } = ct; let r = 0, w = 0;
+  qs.forEach((q,i) => { if (ans[i] === undefined) return; if (ans[i] === q[2]) r++; else w++; });
+  const score = r*5 - w, max = qs.length*5;
+  S.cuet = S.cuet || {}; const prev = S.cuet[set.id];
+  S.cuet[set.id] = { best: Math.max(score, prev ? prev.best : -99), last: score, at: Date.now() };
+  bumpStreak(); save(); sfx("finish");
+  const pct = Math.max(0, Math.round(100*score/max));
+  $("#view").innerHTML = `<div class="quiz"><div class="card res">
+    ${ring(pct, score+"/"+max)}<h2 style="font-size:28px">CUET · ${set.name}</h2>
+    <p class="mu" style="margin:8px 0 6px">${r} right (+${r*5}) · ${w} wrong (−${w}) · ${qs.length-r-w} left blank</p>
+    <p class="mu" style="margin-bottom:20px">On a full 50-question paper, this pace is about <b style="color:var(--ink)">${Math.round(score/max*250)}/250</b>.</p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn" data-go="cuet/${set.id}" data-ctnew>New set</button><button class="btn o" data-go="cuet">All CUET sets</button></div></div>
+    <div class="sh"><h3>Review</h3></div>
+    ${qs.map((q,i)=>{ const a = ans[i], ok = a === q[2]; return `<div class="card pad" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px"><b>${i+1}. ${esc(q[0])}</b><span class="sc ${a===undefined?"":ok?"hi":"lo"}" style="white-space:nowrap;align-self:flex-start">${a===undefined?"0":ok?"+5":"−1"}</span></div>
+      <p style="margin-top:8px;font-size:15px">${a!==undefined&&!ok?`<span style="color:var(--bad)">Your answer: ${esc(q[1][a])}</span><br>`:""}<span style="color:var(--good)">Answer: ${esc(q[1][q[2]])}</span></p><p class="mu" style="font-size:14.5px;margin-top:4px">${esc(q[3])}${q[4]?` · <i>${esc(q[4])}</i>`:""}</p></div>`; }).join("")}
+  </div>`;
+  window.scrollTo(0, 0);
+}
+document.addEventListener("click", e => {
+  if (!ct || ct.done) return;
+  const a = e.target.closest("[data-cta]"); if (a){ ct.ans[ct.at] = +a.dataset.cta; drawCt(); return; }
+  const q = e.target.closest("[data-ctq]"); if (q){ ct.at = +q.dataset.ctq; drawCt(); return; }
+  if (e.target.closest("[data-ctclr]")){ delete ct.ans[ct.at]; drawCt(); return; }
+  if (e.target.closest("[data-ctsub]")){
+    const left = ct.qs.length - Object.keys(ct.ans).length;
+    if (left && !e.target.closest("[data-ctsub]").dataset.sure){ const b = e.target.closest("[data-ctsub]"); b.dataset.sure = "1"; b.textContent = `${left} unanswered. Submit anyway?`; return; }
+    submitCt();
+  }
+});
+document.addEventListener("click", e => { if (e.target.closest("[data-ctnew]") && location.hash === "#cuet/" + (ct && ct.set.id)) setTimeout(route, 0); });
 
 /* ---------- CAREERS ---------- */
 function careers(){
