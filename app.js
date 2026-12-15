@@ -182,6 +182,7 @@ async function enter(session){
     try{ await sb.rpc("record_login", { p_name: md.name || null, p_class: md.klass || null, p_phone: md.phone || null }); }catch(e){}
   }
   try{ const { data } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle(); profile = data; }catch(e){}
+  try{ const { data } = await sb.rpc("is_admin"); window.__adm = data === true; }catch(e){}
   if (!S._init){ S.klass = (profile && profile.klass) || md.klass || "12"; S._init = true; save(); }
   $("#lp").classList.add("hide"); $("#app").classList.remove("hide");
   route();
@@ -227,7 +228,7 @@ function top(title, sub){
     <button class="tg mode mus ${musicOn()?"on":""}" data-music aria-label="Focus music" title="Focus music">${ic("head")}</button>
     <button class="tg mode" data-mode aria-label="Light or dark"><svg class="ic i-m"><use href="#i-moon"/></svg><svg class="ic i-s"><use href="#i-sun"/></svg></button>
     <div class="rel"><button class="avb" data-am aria-label="Account">${esc(ini)}</button>
-      <div class="menu hide" id="aMenu"><div class="hd"><b>${esc(uName())}</b>${esc(user.email)}</div><button data-sfx>${ic(sfxOn?"bell":"belloff")}<span>Quiz sounds: ${sfxOn?"on":"off"}</span></button><button data-out>${ic("out")}Sign out</button></div></div>
+      <div class="menu hide" id="aMenu"><div class="hd"><b>${esc(uName())}</b>${esc(user.email)}</div><button data-sfx>${ic(sfxOn?"bell":"belloff")}<span>Quiz sounds: ${sfxOn?"on":"off"}</span></button>${window.__adm?`<a href="/admin">${ic("bars")}Admin dashboard</a>`:""}<button data-out>${ic("out")}Sign out</button></div></div>
   </div></div>`;
 }
 document.addEventListener("click", async e => {
