@@ -7,7 +7,10 @@ const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ic = n => `<svg class="ic"><use href="#i-${n}"/></svg>`;
 const SUBI = { acc: "book", bst: "brief", eco: "trend" };
-const tl = (n, c, sz) => `<span class="tl ${c||""} ${sz||""}">${ic(n)}</span>`;
+const I3 = { book:1, brief:1, trend:1, target:1, file:1, cal:1, play:1, cap:1, compass:1, home:1, flame:1, trophy:1, calc:1, pen:1, scale:1, factory:1, coins:1, pie:1, layers:1, clock:1, down:1, bulb:1, search:1, rocket:1 };
+const I3MAP = { receipt: "calc", bars: "rocket" };
+const i3 = (n, cls) => `<img class="${cls||"i3"}" src="/img/${I3MAP[n]||n}.webp" alt="" loading="lazy" decoding="async">`;
+const tl = (n, c, sz) => (I3[I3MAP[n]||n] ? `<span class="tl3 ${sz||""}">${i3(n)}</span>` : `<span class="tl ${c||""} ${sz||""}">${ic(n)}</span>`);
 const CARI = ["receipt","scale","factory","cap","bars","pen","coins","pie"];
 const CARC = ["acc","nv","eco","bst","acc","nv","eco","bst"];
 const SQPI = { Accountancy:["book","acc"], "Business Studies":["brief","bst"], Economics:["trend","eco"], "Applied Mathematics":["calc","nv"], Mathematics:["calc","nv"], "English Core":["pen","nv"] };
@@ -198,8 +201,8 @@ const TABS = [
   ["home","home","Home"],["practice","target","Practice"],["papers","file","Papers"],["plan","cal","Plan"],["learn","play","Lectures"],["cuet","cap","CUET"],["careers","compass","Careers"]
 ];
 function drawNav(cur){
-  $("#sNav").innerHTML = TABS.map(([k,e,l]) => `<button class="nv${k===cur?" on":""}" data-go="${k}"><span class="e">${ic(e)}</span>${l}</button>`).join("");
-  $("#bNav").innerHTML = TABS.map(([k,e,l]) => `<button class="${k===cur?"on":""}" data-go="${k}"><span class="e">${ic(e)}</span>${l}</button>`).join("");
+  $("#sNav").innerHTML = TABS.map(([k,e,l]) => `<button class="nv${k===cur?" on":""}" data-go="${k}"><span class="e">${i3(e,"n3")}</span>${l}</button>`).join("");
+  $("#bNav").innerHTML = TABS.map(([k,e,l]) => `<button class="${k===cur?"on":""}" data-go="${k}"><span class="e">${i3(e,"n3")}</span>${l}</button>`).join("");
   const nm = uName();
   $("#sMe").innerHTML = `<span class="avb" style="display:grid;place-items:center">${esc((nm||"?").charAt(0).toUpperCase())}</span><div><b>${esc(nm)}</b>Class ${esc(S.klass)} · Commerce</div>`;
 }
@@ -267,7 +270,7 @@ function home(){
   const is12 = S.klass === "12";
   $("#view").innerHTML = top(`${greet}${nm?", "+esc(nm):""}`, is12 ? "Board exams are coming. Let's make today count." : "Class 11 is where your Class 12 marks are really made.") + `
   <div class="grid g3">
-    <div class="card pad hcd">${is12
+    <div class="card pad hcd">${i3(is12?"clock":"rocket","hcd3")}${is12
       ? `<span class="mu" style="font-size:14px;text-transform:uppercase;letter-spacing:.08em">Class 12 boards begin in</span><div class="big" style="margin:8px 0">${daysTo(BOARD)} days</div><span class="mu">16 Feb 2027 · check your admit card for your subject dates</span>`
       : `<span class="mu" style="font-size:14px;text-transform:uppercase;letter-spacing:.08em">Your goal this year</span><div class="big" style="margin:8px 0;font-size:40px">Build the base</div><span class="mu">Journal, ledger, demand-supply: Class 12 stands on these.</span>`}</div>
     <div class="card pad stat" style="display:flex;gap:18px;align-items:center">${ring(acc, acc+"%")}<div><b>${st.att}</b><span>MCQs answered · accuracy ${acc}%</span></div></div>
@@ -276,7 +279,7 @@ function home(){
 
   <div class="sh"><h3>This week's plan</h3><button data-go="plan">${S.plan?"Open plan":"Make a plan"} →</button></div>
   ${thisWeek ? `<div class="card wk"><h4><span>${esc(thisWeek.label)}</span><span class="mu" style="font-weight:500">${esc(thisWeek.range)}</span></h4><ul>${thisWeek.items.map(i=>`<li><span class="tag">${esc(i.s)}</span>${esc(i.c)}</li>`).join("")}</ul></div>`
-    : `<div class="card pad" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap"><div><b>No plan yet.</b><p class="mu">Tick what you've finished and find out if your hours are enough.</p></div><button class="btn sm" data-go="plan">Make my plan</button></div>`}
+    : `<div class="card pad" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">${tl("cal")}<div style="flex:1"><b>No plan yet.</b><p class="mu">Tick what you've finished and find out if your hours are enough.</p></div><button class="btn sm" data-go="plan">Make my plan</button></div>`}
 
   <div class="sh"><h3>${weak.length ? "Your weak chapters" : "Start practising"}</h3><button data-go="practice">All chapters →</button></div>
   <div class="chl">${(weak.length ? weak.map(x=>chRow(x.s,x.c)) : untried.map(x=>chRow(x.s,x.c))).join("")}</div>
@@ -349,7 +352,7 @@ function drawResult(){
   bumpStreak(); save(); sfx("finish");
   const line = pct===100?"Perfect score!":pct>=70?"Solid. Keep this chapter warm with a quick retry later.":pct>=40?"Getting there. Retry the ones you missed.":"This one needs a re-read. Watch the lecture, then try again.";
   $("#view").innerHTML = `<div class="quiz"><div class="card res">
-    ${ring(pct, ok+"/"+tot)}<h2 style="font-size:30px">${pct}%</h2><p class="mu" style="margin:8px 0 22px">${esc(c.name)} · ${line}</p>
+    ${pct>=70?i3("trophy","res3"):pct<40?i3("bulb","res3"):""}${ring(pct, ok+"/"+tot)}<h2 style="font-size:30px">${pct}%</h2><p class="mu" style="margin:8px 0 22px">${esc(c.name)} · ${line}</p>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
       ${wrong.length?`<button class="btn" data-go="practice/${s.id}/${c.id}/wrong">Retry ${wrong.length} wrong</button>`:""}
       <button class="btn o" data-go="practice/${s.id}">Back to chapters</button>
